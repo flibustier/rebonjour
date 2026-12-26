@@ -19,6 +19,7 @@ No need to open the clock, and nothing to install on it.
 3. [The protocol](docs/protocol.md), if you write your own server
 4. [Every action the clock understands](docs/actions.md), with example payloads
 5. [Quirks and bugs of the stock app](docs/quirks.md): read it before you trust it with your mornings
+6. [Community](community/README.md): servers and pages made by other owners, and how to add yours
 
 ## Root access
 
@@ -36,7 +37,7 @@ Before you share logs, remove the clock's **serial number**, its **token** and y
 
 ## Help wanted
 
-Other firmware versions, clocks sold in other languages, corrections: issues are welcome, in English or French.
+Your server, your web page, your discoveries: [they have a place here](community/README.md). Other firmware versions, clocks sold in other languages and corrections are welcome too, in English or French.
 
 ## License
 
