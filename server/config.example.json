@@ -1,0 +1,14 @@
+{
+  "clocks": ["SERIAL_NUMBER_OF_YOUR_CLOCK"],
+  "public_url": "http://192.168.1.10:8080",
+  "settings": {
+    "language": "en_US",
+    "clock": 1,
+    "measurement": "metric",
+    "timezone": "Europe/Paris",
+    "luminosity": 100
+  },
+  "radios": {
+    "fip": { "name": "FIP", "url": "https://icecast.radiofrance.fr/fip-midfi.mp3" }
+  }
+}
