@@ -64,6 +64,12 @@ Every reply to the clock is a `response` event (see [the protocol](protocol.md))
 
 **`uri` is not the stream.** It is a text file, and its first line is the address of the stream. A `.pls` address in that file also works (📖). Lines that contain `400` are ignored, even when the 400 is part of a valid address. An `.m3u` file that starts with `#EXTM3U` does not work, because that is its first line.
 
+⚠️ **`imageUrl` must not be empty.** The app crashes when the radio screen opens, and comes back alone a little later (found by pichto, seen here too). A missing key does the same (📖). An address that answers 404 is fine: the clock shows its own picture.
+
+**The stream is requested again** after each volume change and each `speech` during a radio (found by pichto, seen here too). Nothing to do for a live radio. A file starts again from the beginning, unless your server remembers where it was.
+
+**Playing a file**, not only a radio, works with `78010` too (reported by pichto): send the MP3 at playing speed, keep the connection open at the end, then send `102`.
+
 ## Volume
 
 | Action | Effect | |
@@ -111,6 +117,8 @@ To set a volume: send `78024` (goes to 1), then `78020` as many times as needed.
 | `80000` | Notification, read when you press the button: `{"notification":{"id":"1","speech":"…"}}` | 📖 |
 | `80090` | Back to the clock | 📖 |
 | `80100` | Morning routine: a `speech`, then `"routine":[…]` with other actions, one after the other | ✅ |
+| `42000` | Easter egg: HAL, from *2001: A Space Odyssey* | ✅ |
+| `42001` | Easter egg: the monologue of Otis, from *Astérix & Obélix : Mission Cléopâtre*, almost a minute. The original cloud sent it after « C'est une bonne situation, ça, scribe ? » (reported by pichto). The sound is already in the clock | ✅ |
 | `98600` | "I did not understand" | 📖 |
 
 Weather goes through the days and says each sentence:
@@ -139,6 +147,8 @@ Icons: `sun`, `clouds_sun`, `few_clouds`, `clouds`, `shower_rain`, `rain`, `thun
 | `79010` | Learn a voice and the wake word: read aloud what the screen shows, four times | ✅ |
 | `79011` | Cancel | 📖 |
 | `79012` | **Delete the voice print** | 📖 |
+
+The upload checks the certificate like any Android app, unlike the main connection, so it fails with a self-signed one (found by pichto). The wake word works anyway.
 
 The screen always says "OK BONJOUR", but another phrase works: my clock answers to "Camarade". Everything is computed in the clock, which then sends the voice print to `POST /device/post/user/biometry`.
 

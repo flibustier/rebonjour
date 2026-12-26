@@ -163,7 +163,8 @@ class Bonjour:
     def radio_json(self, r):
         d = self.conf["radios"].get(r) or {"name": r}
         return {"type": "webradio", "uri": f"{self.conf['public_url']}/radio/{r}.txt",
-                "metadata": {"type": "radio", "stationName": d["name"], "imageUrl": d.get("image", "")}}
+                # An empty or missing imageUrl crashes the app. An address that answers 404 is fine: it shows its own picture.
+                "metadata": {"type": "radio", "stationName": d["name"], "imageUrl": d.get("image") or f"{self.conf['public_url']}/radio/{r}.jpg"}}
 
     def open(self, serial):
         self.n += 1

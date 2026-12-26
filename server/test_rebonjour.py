@@ -58,6 +58,7 @@ try:
     assert r[0]["action"] == 79001 and r[0]["language"] == "fr_FR" and r[0]["timezone"], r                  # full settings, even if the file gives only one
     assert len(r) == 2 and r[1]["action"] == 100 and len(r[1]["alarms"]) in (1 + 5, 1 + 6), r        # single ring + a week of the other
     assert len({a["id"] for a in r[1]["alarms"]}) == len(r[1]["alarms"]) and "player" in str(r[1])
+    assert all(a["player"]["metadata"]["imageUrl"] for a in r[1]["alarms"] if "player" in a)                 # an empty one crashes the clock
     emit(sid, "ASR:", {"ASR": "quelle heure est-il"}); assert responses(sid, 1)[0][1] == {"speech": "quelle heure est-il"}
     emit(sid, "INTERNAL:", {"ACTION": "SNOOZE", "INTERNAL": {"uuid": "a"}}); s = responses(sid, 1)[0][1]
     assert s["action"] == 120 and 290 < s["alarms"][0]["timestamp"] - time.time() <= 300

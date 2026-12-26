@@ -67,7 +67,7 @@ The colon is part of the event name. An `ASR:` looks like this:
 {"SCORE":"0.871","DEVICE":"…","AGENT":"…","ASR":"what time is it","BV":"61","FW":20181025}
 ```
 
-`SCORE` is how well the wake word matched the voice print. After a press on the button, it was `nul`.
+`SCORE` is how well the wake word matched the voice print. It is text in the language of the clock: `"0,871"` with a comma in French (reported by pichto). After a press on the button, it was `nul`.
 
 Values of `ACTION` in `INTERNAL:`
 
