@@ -1,8 +1,6 @@
-# rebonjour
-
 ![REBONJOUR: a white Holi Bonjour alarm clock showing the time](docs/images/banner.jpg)
 
-**Your Holi Bonjour alarm clock is not dead.** Its cloud was switched off in 2019, but the stock system still works: it only needs a server to talk to. This repository gives it one, at home.
+**Your Holi Bonjour alarm clock is still alive !** Its cloud was switched off in 2019, but the stock system still works: it only needs a server to talk to. This repository gives it one, at home.
 
 What works today on a stock clock (firmware 20181025, app version 61):
 
