@@ -1,0 +1,10 @@
+# Réglages personnels, liens d'agenda secrets, fichiers audio et logos : jamais publiés
+reveils.json
+envoyees.json
+decisions.json
+agenda.json
+*.mp3
+*.txt
+logos/
+bonjour_logo_*
+__pycache__/

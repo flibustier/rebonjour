@@ -1,0 +1,21 @@
+[Unit]
+Description=Serveur du reveil Holi Bonjour
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/reveil/bonjour_alarmes.py --web 0.0.0.0 --journal /dev/null
+Environment=REVEILS_JSON=/var/lib/reveil/reveils.json PYTHONDONTWRITEBYTECODE=1
+User=reveil
+StateDirectory=reveil
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
