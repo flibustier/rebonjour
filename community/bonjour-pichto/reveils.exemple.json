@@ -1,0 +1,12 @@
+{
+  "rappel_minutes": 9,
+  "reveils": [
+    {
+      "nom": "semaine",
+      "actif": false,
+      "heure": "07:20",
+      "jours": ["lun", "mar", "mer", "jeu", "ven"],
+      "son": 1
+    }
+  ]
+}
