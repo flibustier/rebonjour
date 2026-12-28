@@ -4,7 +4,8 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#d9213f">
-<title>Rebonjour</title>
+<title>Rebonjour · Les réveils sont de retour</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M17 52l-5 9M47 52l5 9' stroke='%231b1b20' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='29' r='28' fill='%231b1b20'/%3E%3Ccircle cx='32' cy='29' r='17.5' fill='%23ffffff'/%3E%3Cpath d='M32 29V17M32 29l8 6' fill='none' stroke='%23d5142b' stroke-width='5.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light dark;--fond:#f3f4f6;--carte:#fff;--texte:#2f3033;--doux:#666a72;--trait:#d9dce1;
 --rouge:#d9213f;--rouge2:#ec304e;--encre:#c81a37;--voile:#fdecef;--ok:#1d7a4c;--alerte:#8a5200;--re:#d5142b;--fondalerte:#fff3dc;
@@ -346,8 +347,17 @@ $("enregistrer").onclick=async function(){const faux=champs.find(n=>!n.checkVali
   catch(e){dire(e.message,{faute:true})}finally{this.disabled=false;this.textContent="Enregistrer"}};
 addEventListener("beforeunload",e=>{if(Object.keys(change).length||edite&&!pareil(edite.r,edite.avant))e.preventDefault()});
 
+/* icone de l'onglet : reveil noir a cadran blanc, ou l'inverse si l'appareil est en mode sombre */
+const lienIcone=tous("link[rel=icon]")[0],iconeNoire=lienIcone.href,sombre=matchMedia("(prefers-color-scheme:dark)"),INVERSE={"%231b1b20":"%23ffffff","%23ffffff":"%231b1b20","%23d5142b":"%23ff3b52"};
+function teinte(){lienIcone.href=sombre.matches?iconeNoire.replace(/%23[0-9a-f]{6}/g,c=>INVERSE[c]||c):iconeNoire}
+teinte();sombre.onchange=teinte;
+
 /* affichage de l'etat */
-function bandeau(){const c=joignable&&etat?.connecte;$("lien").className="lien "+(c?"oui":"non");$("lien").lastChild.textContent=!joignable?"Serveur injoignable":c?"Réveil connecté":"Réveil absent";
+/* L'onglet dit l'essentiel : un reveil absent, la radio en cours, sinon la prochaine alarme. */
+function onglet(){const s=etat?.sonneries[0],d=s&&new Date(s.instant*1000),nom=etat?.reveils?.length>1&&etat.reveils.find(r=>r.id===etat.reveil)?.nom;
+  const t=(!joignable?"⚠️ Serveur injoignable":!etat?"":!etat.connecte?"⚠️ "+(nom||"Réveil")+" absent":etat.lecture?"♪ "+etat.lecture.nom:s?"⏰ "+heure(d)+" "+jour(d):"💤 Aucune alarme");
+  const titre=t?t+" · Rebonjour":"Rebonjour";if(document.title!==titre)document.title=titre}
+function bandeau(){onglet();const c=joignable&&etat?.connecte;$("lien").className="lien "+(c?"oui":"non");$("lien").lastChild.textContent=!joignable?"Serveur injoignable":c?"Réveil connecté":"Réveil absent";
   $("avis").hidden=!!c;$("avis").textContent=!joignable?"Le serveur ne répond pas. Les alarmes déjà reçues par le réveil sonneront quand même.":"Le réveil n’est pas connecté. Les alarmes déjà reçues sonneront ; les changements partiront à son retour.";
   tous("[data-action],#journalRts,.station:not(.ajout),#parler .bouton,#commande .bouton,#phrases button,#motOui,#eEssai").forEach(b=>b.disabled=!c)}
 function recevoir(d){const avant=etat;etat=d;if(d.reveil&&!choix)retenir(d.reveil);selecteur(d);rubriquesDuServeur(d);bandeau();prochaine();ecoute();
