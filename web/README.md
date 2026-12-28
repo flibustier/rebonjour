@@ -65,13 +65,15 @@ An error is `{"erreur": "…"}`, shown as it is. Requests carry `X-Reveil: 1`: r
 
 **Config:** `reveils` (alarms: `nom`, `actif`, `heure`, `jours` or `date`, `son` 1 to 8, `radio`, `sauf`, `condition`), `volume`, `affichage`, `radio`, `annonce`, `rappel_minutes`.
 
-**`capacites`:** without it, the page shows everything except the last three lines.
+**`capacites`:** without it, the page shows everything except the names below the table.
 
 | Name | Shows |
 |---|---|
 | `matin` | Morning routine |
 | `condition` | Alarms that depend on the weather |
 | `meteo`, `journal` | Weather and news on demand |
+| `commune`, `agenda-liens` | In the morning routine: town for the weather, links to calendars |
+| `agenda-maison` | A single switch for the calendars that the server already knows (`agendas`), saved in `annonce.agenda` |
 | `phrases` | Sentences to try |
 | `volumes` | Three volumes. `volume-unique`: a single one |
 | `nuit` | Automatic night display |
@@ -80,7 +82,7 @@ An error is `{"erreur": "…"}`, shown as it is. Requests carry `X-Reveil: 1`: r
 | `radio-defaut` | Default radio |
 | `ajout-radio` | The `+` tile |
 
-`alarme-radio`, `radio-defaut` and `ajout-radio` only appear when they are listed.
+`alarme-radio`, `radio-defaut`, `ajout-radio` and `agenda-maison` only appear when they are listed.
 
 ## Tests
 

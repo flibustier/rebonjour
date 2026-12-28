@@ -175,13 +175,14 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
   <li data-etape="annonce.active"><span class="puce"><svg class="i"><use href="#bulle"/></svg></span>
    <label class="ligne entre"><span class="serre"><span class="quand">Il vous parle</span><span class="doux">L’heure, la météo et vos rendez-vous.</span></span><input type="checkbox" role="switch" class="inter" data-cle="annonce.active"></label>
    <div class="pile sous"><label class="champ"><span>Prénom</span><input data-cle="annonce.prenom" maxlength="40" autocomplete="off" placeholder="Facultatif"></label>
-    <div class="champ"><span>Commune pour la météo</span><div class="ligne entre"><span id="lieu"></span><button class="texte" id="changerLieu">Changer</button></div>
+    <div class="champ" data-si="commune"><span>Commune pour la météo</span><div class="ligne entre"><span id="lieu"></span><button class="texte" id="changerLieu">Changer</button></div>
      <form class="ligne entre" id="chercher" hidden><input id="commune" maxlength="80" aria-label="Commune" placeholder="Nom de la commune"><button class="bouton">Chercher</button></form><div class="phrases" id="lieux"></div></div>
-    <div class="champ"><span>Agendas Nextcloud</span><div id="agendas"></div>
+    <label class="ligne entre" id="agendaMaison" hidden><span class="serre"><span>Mes rendez-vous</span><span class="doux petit" id="nomsAgendas"></span></span><input type="checkbox" role="switch" class="inter" data-cle="annonce.agenda"></label>
+    <div class="champ" data-si="agenda-liens"><span>Agendas Nextcloud</span><div id="agendas"></div>
      <form class="ligne entre" id="agenda"><input id="lienAgenda" type="password" autocomplete="off" aria-label="Lien de partage de l’agenda" placeholder="Coller un lien de partage"><button class="bouton">Ajouter</button></form></div></div></li>
   <li data-etape="annonce.ecran"><span class="puce"><svg class="i"><use href="#nuage"/></svg></span>
    <label class="ligne entre"><span class="serre"><span class="quand">Il montre la météo</span><span class="doux" id="aideEcran">Sur l’écran rond, pendant qu’il parle.</span></span><input type="checkbox" role="switch" class="inter" data-cle="annonce.ecran"></label></li>
-  <li data-etape="radio.journal"><span class="puce"><svg class="i"><use href="#journal"/></svg></span>
+  <li data-etape="radio.journal" data-si="journal"><span class="puce"><svg class="i"><use href="#journal"/></svg></span>
    <label class="ligne entre"><span class="serre"><span class="quand">Le journal horaire de la RTS</span><span class="doux">Chaque édition paraît environ un quart d’heure après l’heure. Pour celle de 7 h, réglez l’alarme vers 7 h 20.</span></span><input type="checkbox" role="switch" class="inter" data-cle="radio.journal"></label></li>
   <li data-etape="radio.apres"><span class="puce"><svg class="i"><use href="#radio"/></svg></span>
    <label class="ligne entre"><span class="serre"><span class="quand">La radio</span><span class="doux">Elle démarre en dernier.</span></span><input type="checkbox" role="switch" class="inter" data-cle="radio.apres"></label>
@@ -263,7 +264,7 @@ const METEO=[["","rien","Toujours"],["pluie","nuage","S’il pleut"],["neige","f
 const AIDE={pluie:"Pluie prévue dans les 2 heures qui suivent.",neige:"Au moins 1 cm de neige pendant la nuit.",gel:"0 °C ou moins avant l’heure du réveil."};
 const EFFETS=[["annuler","Ne pas sonner"],...[60,45,30,15].map(n=>[-n,"Sonner "+n+" min plus tôt"]),...[15,30,60,120].map(n=>[n,"Sonner "+n+" min plus tard"])];
 const PHRASES={"Alarmes":["Réveille-moi demain à 7 heures","À quelle heure est mon réveil ?","Annule l’alarme"],"Le jour":["Quel temps fera-t-il demain ?","Mes rendez-vous","Quelle heure est-il ?","Bonne nuit"],"Écouter":["Mets la radio","Mets le journal","Plus fort","Arrête la radio"],"Pour rire":["Raconte une blague","Tais-toi","C’est une bonne situation, ça, scribe ?"]};
-const DEFAUTS={annonce:{active:false,ecran:false,prenom:""},radio:{station:"la-1ere",apres:false,journal:false,minutes:30},volume:{alarme:4,annonce:2,radio:2},affichage:{cadran:1,jour:100,auto:true,cadran_nuit:2,nuit:20,debut:"22:00",fin:"07:00",fin_weekend:"08:00"},rappel_minutes:9};
+const DEFAUTS={annonce:{active:false,ecran:false,prenom:"",agenda:true},radio:{station:"la-1ere",apres:false,journal:false,minutes:30},volume:{alarme:4,annonce:2,radio:2},affichage:{cadran:1,jour:100,auto:true,cadran_nuit:2,nuit:20,debut:"22:00",fin:"07:00",fin_weekend:"08:00"},rappel_minutes:9};
 let etat=null,joignable=true,occupe=0,change={},edite=null,choix=null;try{choix=localStorage.getItem("reveil")}catch{}
 const sait=c=>!etat?.capacites||etat.capacites.includes(c),avec=u=>choix?u+(u.includes("?")?"&":"?")+"reveil="+encodeURIComponent(choix):u;
 const copie=x=>JSON.parse(JSON.stringify(x)),pareil=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -302,7 +303,7 @@ function changerReveil(id){if(id===choix)return;if(Object.keys(change).length){r
 function selecteur(d){const l=d?.reveils||[],s=JSON.stringify([l,d?.reveil]);if(s===reveilsVus)return;reveilsVus=s;const plusieurs=l.length>1,actif=$("reveils").contains(document.activeElement);$("reveils").hidden=!plusieurs;$("lien").hidden=plusieurs;
   $("reveils").replaceChildren(...l.map(r=>el("label",{title:r.connecte?"Connecté":"Absent"},el("input",{type:"radio",name:"reveil",value:r.id,checked:r.id===d.reveil,"aria-label":r.nom+(r.connecte?", connecté":", absent"),onchange(){changerReveil(r.id)}}),
     el("span",{className:r.connecte?"":"absent"},el("i"),r.nom))));if(actif)$("reveils").querySelector(":checked")?.focus()}
-function rubriquesDuServeur(d){const s=JSON.stringify([d.capacites,d.phrases]);if(s===rubriques)return;rubriques=s;tous("[data-si]").forEach(n=>n.hidden=!sait(n.dataset.si));$("radioDefaut").hidden=!d.capacites?.includes("radio-defaut");
+function rubriquesDuServeur(d){const s=JSON.stringify([d.capacites,d.phrases]);if(s===rubriques)return;rubriques=s;tous("[data-si]").forEach(n=>n.hidden=!sait(n.dataset.si));$("radioDefaut").hidden=!d.capacites?.includes("radio-defaut");$("agendaMaison").hidden=!d.capacites?.includes("agenda-maison");
   const seul=!!d.capacites?.includes("volume-unique");$("nomVolume").textContent=seul?"Volume du réveil":"Alarme";$("nomVolume2").textContent=seul?"Volume":"Volume de la radio";
   proposer(d.phrases||PHRASES);if(tous("[role=tab][aria-selected=true]")[0]?.hidden)ouvrir("alarmes")}
 /* Applique une modification aux reglages les plus recents, meme s'ils ont change ailleurs. */
@@ -332,8 +333,8 @@ function reglages(){champs.forEach(n=>{const v=valeur(n.dataset.cle);
     if(n.type==="checkbox")n.checked=!!v;else if(n.type==="radio")n.checked=String(v)===n.value;else if(n!==document.activeElement&&n.value!==String(v))n.value=v;
     if(n.type==="range")n.parentNode.querySelector("output").textContent=n.dataset.unite==="sur8"?v+1+" / 8":v+" %"});
   tous("[data-etape]").forEach(l=>l.classList.toggle("actif",!!valeur(l.dataset.etape)&&(l.dataset.etape!=="annonce.ecran"||!!valeur("annonce.active"))));
-  const parle=!!valeur("annonce.active"),lieu=valeur("annonce.lieu"),e=tous('[data-cle="annonce.ecran"]')[0];e.disabled=!parle||!lieu;
-  $("aideEcran").textContent=!parle?"Activez d’abord l’étape « Il vous parle ».":!lieu?"Choisissez d’abord une commune.":"Sur l’écran rond, pendant qu’il parle.";
+  const parle=!!valeur("annonce.active"),lieu=valeur("annonce.lieu"),e=tous('[data-cle="annonce.ecran"]')[0];const ici=sait("commune");e.disabled=!parle||ici&&!lieu;
+  $("aideEcran").textContent=!parle?"Activez d’abord l’étape « Il vous parle ».":ici&&!lieu?"Choisissez d’abord une commune.":"Sur l’écran rond, pendant qu’il parle.";
   $("lieu").textContent=lieu?lieu.nom:"Aucune : la météo ne sera pas annoncée.";$("changerLieu").textContent=lieu?"Changer":"Choisir";
   $("nuit").hidden=!sait("nuit")||!valeur("affichage.auto");$("sauver").hidden=!Object.keys(change).length}
 $("abandonner").onclick=()=>{change={};document.activeElement.blur();reglages();$("chercher").hidden=true;dire("Modifications annulées")};
@@ -353,6 +354,7 @@ function recevoir(d){const avant=etat;etat=d;if(d.reveil&&!choix)retenir(d.revei
   if(!avant||!pareil([avant.config,avant.sonneries,avant.connecte],[d.config,d.sonneries,d.connecte]))liste();
   for(const k in change)if(pareil(change[k],lu(k)))delete change[k];reglages();
   if(!avant||!pareil(avant.agendas,d.agendas))$("agendas").replaceChildren(...d.agendas.length?d.agendas.map(a=>el("div",{className:"ligne entre"},el("span",{textContent:a.nom}),el("button",{type:"button",className:"texte",textContent:"Retirer",onclick(){if(confirm("Retirer l’agenda « "+a.nom+" » ? Il faudra recoller son lien pour le remettre."))agir("/api/agenda/retirer",{id:a.id},"Agenda retiré.")}}))):[el("span",{className:"doux",textContent:"Aucun agenda."})]);
+  $("nomsAgendas").textContent=d.agendas.length?"Lus dans Home Assistant : "+d.agendas.map(a=>a.nom).join(", ")+".":"Aucun agenda trouvé dans Home Assistant.";
   $("etatMot").textContent=d.mot===true?"Un mot clé est enregistré.":d.mot===false?"Aucun mot clé : utilisez le bouton du haut.":"État inconnu.";
   $("derniere").textContent=d.voix?.texte?"Dernière phrase reçue : « "+d.voix.texte+" ». Réponse : "+(d.voix.reponse==="fait"?"exécutée.":d.voix.reponse):""}
 function prochaine(){const s=etat.sonneries[0],h=$("heureProchaine");h.classList.toggle("mots",!s);$("cloche1").style.opacity=s?1:.5;$("decision").hidden=!etat.decision;$("decision").textContent=etat.decision;
@@ -487,6 +489,6 @@ $("motOui").onclick=async()=>{if(await agir("/api/mot",{commencer:true},"Suivez 
 $("motNon").onclick=()=>{$("motNon").hidden=true;agir("/api/mot",{commencer:false},"Enregistrement annulé.")};
 
 ouvrir(location.hash.slice(1));
-async function tour(force){if(!occupe||force)try{const d=await appel("/api/etat");if(!occupe||force)recevoir(d)}catch(e){if(e.code!==1)bandeau()}}
+async function tour(force){if(!occupe||force)try{const d=await appel("/api/etat");if(!occupe||force)recevoir(d)}catch(e){if(!(e instanceof Refus))console.error(e);if(e.code!==1)bandeau()}}
 tour();setInterval(tour,4000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tour()});
 </script></body></html>
