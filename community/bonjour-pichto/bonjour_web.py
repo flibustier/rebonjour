@@ -13,7 +13,10 @@ from urllib.parse import parse_qs, urlsplit
 import bonjour_meteo
 import bonjour_radio
 
-PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bonjour_web.html")
+ICI = os.path.dirname(os.path.abspath(__file__))
+# La page est commune au depot (dossier web/). Une fois installe, elle est copiee a cote des programmes.
+PAGE = next((p for p in (os.path.join(ICI, "bonjour_web.html"), os.path.join(ICI, "..", "..", "web", "index.html"))
+             if os.path.exists(p)), "bonjour_web.html")
 # Adresse IP, nom simple ou nom .local : bloque les sites qui viseraient cette page.
 HOTE = re.compile(r"^(\d+\.\d+\.\d+\.\d+|[A-Za-z0-9-]+(\.local)?)(:\d+)?$")
 

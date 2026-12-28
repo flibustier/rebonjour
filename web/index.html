@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<!-- Copyright (C) 2026 pichto. SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Copyright (C) 2026 pichto. SPDX-License-Identifier: AGPL-3.0-only
+     Modified by flibustier: clock selector, radios as alarm sounds, default radio, adding radios, sections shown depending on the server. -->
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#d9213f">
-<title>Bonjour</title>
+<title>Rebonjour</title>
 <style>
 :root{color-scheme:light dark;--fond:#f3f4f6;--carte:#fff;--texte:#2f3033;--doux:#666a72;--trait:#d9dce1;
---rouge:#d9213f;--rouge2:#ec304e;--encre:#c81a37;--voile:#fdecef;--ok:#1d7a4c;--alerte:#8a5200;--fondalerte:#fff3dc;
+--rouge:#d9213f;--rouge2:#ec304e;--encre:#c81a37;--voile:#fdecef;--ok:#1d7a4c;--alerte:#8a5200;--re:#d5142b;--fondalerte:#fff3dc;
 --haut:56px;--bas:64px}
 @media(prefers-color-scheme:dark){:root{--fond:#141518;--carte:#1f2125;--texte:#eceef1;--doux:#a3a8b1;--trait:#373a41;
---rouge:#d9213f;--rouge2:#c81f3b;--encre:#ff7f92;--voile:#3a1c23;--ok:#5fcf95;--alerte:#ffc873;--fondalerte:#372a12}}
+--rouge:#d9213f;--rouge2:#c81f3b;--encre:#ff7f92;--voile:#3a1c23;--ok:#5fcf95;--alerte:#ffc873;--re:#ff4a5e;--fondalerte:#372a12}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-html{scroll-padding-top:70px}
+html{scroll-padding-top:170px}
 body{margin:0;background:var(--fond);color:var(--texte);font:400 16px/1.5 "Avenir Next",Montserrat,"Segoe UI",Roboto,system-ui,sans-serif;padding-bottom:calc(var(--bas) + 90px + env(safe-area-inset-bottom))}
 h1,h2,h3,p{margin:0}h2{font-size:1.25rem;font-weight:600}h3{font-size:1rem;font-weight:600}
 .doux{color:var(--doux)}.petit{font-size:.875rem}
@@ -19,16 +20,21 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
 button:disabled{cursor:not-allowed;opacity:.45}
-:focus-visible{outline:3px solid var(--encre);outline-offset:2px}
+:focus-visible{outline:3px solid var(--encre);outline-offset:2px}main>section:focus-visible{outline:none}
 /* entete */
 .tete{height:var(--haut);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px;background:var(--carte);border-bottom:1px solid var(--trait)}
-.marque{font-size:1rem;font-weight:500;letter-spacing:.28em}
+.marque{font-size:1rem;font-weight:500;letter-spacing:.28em}.marque span{color:var(--re)}
+.reveils{display:flex;gap:2px;padding:3px;border-radius:14px;background:var(--fond);overflow-x:auto}.reveils label{position:relative;cursor:pointer}.reveils input{position:absolute;opacity:0;inset:0}
+.reveils span{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:11px;font-size:.875rem;white-space:nowrap;color:var(--doux)}
+.reveils i{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}.reveils .absent i{background:none;box-shadow:inset 0 0 0 2px var(--alerte)}
+.reveils input:checked+span{background:var(--carte);color:var(--texte);font-weight:600;box-shadow:0 1px 3px #0003}.reveils input:focus-visible+span{outline:3px solid var(--encre);outline-offset:-3px}
+@media(max-width:480px){.tete{padding:0 12px 0 16px}.marque{letter-spacing:.14em}.reveils span{padding:0 11px}}
 .lien{display:flex;align-items:center;gap:8px;font-size:.875rem}
 .lien i{width:9px;height:9px;border-radius:50%;background:var(--doux)}.lien.oui i{background:var(--ok)}.lien.non i{background:var(--alerte)}
 .avis{background:var(--fondalerte);color:var(--alerte);padding:10px 20px;font-size:.9375rem;text-align:center}
 /* onglets */
 nav{position:fixed;z-index:5;inset:auto 0 0;background:var(--carte);border-top:1px solid var(--trait);padding-bottom:env(safe-area-inset-bottom)}
-nav div{display:grid;grid-template-columns:repeat(5,1fr);max-width:680px;margin:auto}
+nav div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;max-width:680px;margin:auto}
 nav button{height:var(--bas);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.75rem;color:var(--doux);border-top:3px solid transparent;margin-top:-1px}
 nav button[aria-selected=true]{color:var(--encre);border-top-color:var(--rouge2);font-weight:600}
 main{max-width:680px;margin:auto;padding:20px 16px}
@@ -101,10 +107,14 @@ dialog form{display:flex;flex-direction:column;max-height:94dvh}
 /* ecouter */
 .stations{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px}
 .station{display:grid;gap:6px;justify-items:center;font-size:.8125rem;line-height:1.25;align-content:start}
-.station .logo{width:84px;height:84px;border-radius:50%;background:var(--voile);color:var(--encre);display:grid;place-items:center;font-weight:600;font-size:1.25rem;overflow:hidden;box-shadow:0 0 0 1px var(--trait)}
+.station .logo{width:100%;max-width:100px;aspect-ratio:1;border-radius:20px;background:var(--voile);color:var(--encre);display:grid;place-items:center;font-weight:600;font-size:1.25rem;overflow:hidden;box-shadow:0 0 0 1px var(--trait)}
 .station img{width:100%;height:100%;object-fit:cover}
 .station[aria-pressed=true] .logo{box-shadow:0 0 0 3px var(--carte),0 0 0 6px var(--rouge2)}.station[aria-pressed=true]{font-weight:600;color:var(--encre)}
 .pas{display:flex;align-items:center;gap:10px}.pas button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--trait);font-size:1.4rem;line-height:1}
+.perso{position:relative}.perso .station{width:100%}.crayon{position:absolute;top:0;right:0;width:40px;height:40px;display:grid;place-items:center;border-radius:0 20px;color:#fff}.crayon .i{width:26px;height:26px;padding:4px;border-radius:50%;background:#000a}
+.station.ajout .logo{background:none;box-shadow:inset 0 0 0 1.5px var(--trait);color:var(--doux);font-size:2.25rem;font-weight:300}.station.ajout:hover .logo{color:var(--encre);box-shadow:inset 0 0 0 1.5px var(--encre)}
+.apercu{width:100px;height:100px;border-radius:20px;flex:none;object-fit:cover;box-shadow:0 0 0 1px var(--trait);background:var(--voile)}
+.trouvees{display:grid}.trouvees button{display:grid;text-align:left;padding:9px 4px;border-top:1px solid var(--trait)}.trouvees button:hover{color:var(--encre)}
 /* voix */
 .phrases{display:flex;flex-wrap:wrap;gap:8px}.phrases button{min-height:40px;padding:6px 14px;border-radius:20px;background:var(--voile);color:var(--encre)}
 /* messages */
@@ -119,7 +129,7 @@ body{padding-bottom:120px}.tete{padding:0 32px}
 nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--trait)}nav button{flex-direction:row;gap:8px;font-size:.9375rem;border-top:0;border-bottom:3px solid transparent;margin:0 0 -1px;height:56px}nav button[aria-selected=true]{border-bottom-color:var(--rouge2)}
 .cadran{border-radius:20px;margin:0}#flottant{bottom:20px}main{padding-top:28px}}
 @media(max-width:480px){#sauver{display:grid;grid-template-columns:1fr 1.6fr}#sauver[hidden]{display:none}#sauver p{grid-column:1/-1}}
-@media(max-width:799px){dialog{margin:auto 0 0;border-radius:20px 20px 0 0}}
+@media(max-width:799px){dialog{margin:auto auto 0;border-radius:20px 20px 0 0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -134,13 +144,14 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
 <symbol id="gel" viewBox="0 0 24 24"><path d="M9 13.500V5a2.500 2.500 0 0 1 5 0v8.500a4.500 4.500 0 1 1-5 0zM11.500 10v7M17.500 5h3M17.500 9h3"/></symbol>
 <symbol id="journal" viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.500h7M7 16h4"/></symbol>
 <symbol id="main" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.500"/></symbol>
+<symbol id="crayon" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></symbol>
 <symbol id="rien" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/><path d="M7 17 17 7"/></symbol>
 </svg>
-<header class="tete"><h1 class="marque">BONJOUR</h1><p class="lien" id="lien"><i></i><span>Chargement…</span></p></header>
+<header class="tete"><h1 class="marque"><span>RE</span>BONJOUR</h1><p class="lien" id="lien"><i></i><span>Chargement…</span></p><div class="reveils" id="reveils" role="radiogroup" aria-label="Réveil" hidden></div></header>
 <p class="avis" id="avis" role="status" hidden></p>
 <nav><div role="tablist" aria-label="Rubriques">
 <button role="tab" id="t-alarmes" aria-controls="alarmes"><svg class="i"><use href="#cloche"/></svg>Alarmes</button>
-<button role="tab" id="t-matin" aria-controls="matin"><svg class="i"><use href="#soleil"/></svg>Matin</button>
+<button role="tab" id="t-matin" data-si="matin" aria-controls="matin"><svg class="i"><use href="#soleil"/></svg>Matin</button>
 <button role="tab" id="t-ecouter" aria-controls="ecouter"><svg class="i"><use href="#radio"/></svg>Écouter</button>
 <button role="tab" id="t-voix" aria-controls="voix"><svg class="i"><use href="#micro"/></svg>Voix</button>
 <button role="tab" id="t-reglages" aria-controls="reglages"><svg class="i"><use href="#curseurs"/></svg>Réglages</button>
@@ -174,42 +185,43 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
    <label class="ligne entre"><span class="serre"><span class="quand">Le journal horaire de la RTS</span><span class="doux">Chaque édition paraît environ un quart d’heure après l’heure. Pour celle de 7 h, réglez l’alarme vers 7 h 20.</span></span><input type="checkbox" role="switch" class="inter" data-cle="radio.journal"></label></li>
   <li data-etape="radio.apres"><span class="puce"><svg class="i"><use href="#radio"/></svg></span>
    <label class="ligne entre"><span class="serre"><span class="quand">La radio</span><span class="doux">Elle démarre en dernier.</span></span><input type="checkbox" role="switch" class="inter" data-cle="radio.apres"></label>
-   <div class="pile sous"><label class="champ"><span>Station habituelle</span><select data-cle="radio.station" id="station"></select><span class="doux petit">Aussi utilisée quand vous dites « mets la radio ».</span></label></div></li>
+   <div class="pile sous"><label class="champ"><span>Station habituelle</span><select data-cle="radio.station" class="liste-stations"></select><span class="doux petit">Aussi utilisée quand vous dites « mets la radio ».</span></label></div></li>
  </ol>
  <div><button class="bouton neutre" data-action="annonce">Écouter l’annonce maintenant</button></div>
 </section>
 <section role="tabpanel" id="ecouter" aria-labelledby="t-ecouter" tabindex="-1" hidden>
  <div class="carte pile"><div class="ligne entre"><div class="serre"><h2 id="lectureNom">Rien ne joue</h2><p class="doux" id="lectureEtat">Touchez une station pour l’écouter sur le réveil.</p></div><button class="bouton plein" id="arreter" hidden>Arrêter</button></div>
-  <div class="ligne entre"><span>Volume de la radio</span><div class="pas"><button id="moins" aria-label="Moins fort">−</button><output id="volRadio"></output><button id="plus" aria-label="Plus fort">+</button></div></div></div>
+  <div class="ligne entre"><span id="nomVolume2">Volume de la radio</span><div class="pas"><button id="moins" aria-label="Moins fort">−</button><output id="volRadio"></output><button id="plus" aria-label="Plus fort">+</button></div></div></div>
  <div class="stations" id="stations"></div>
- <div class="carte pile"><h3>À la demande</h3><div class="ligne"><button class="bouton neutre" id="journalRts"><svg class="i"><use href="#journal"/></svg>Dernier journal RTS</button><button class="bouton neutre" data-action="meteo"><svg class="i"><use href="#nuage"/></svg>Météo sur 3 jours</button></div></div>
+ <div class="carte pile" data-si="meteo"><h3>À la demande</h3><div class="ligne"><button class="bouton neutre" id="journalRts" data-si="journal"><svg class="i"><use href="#journal"/></svg>Dernier journal RTS</button><button class="bouton neutre" data-action="meteo"><svg class="i"><use href="#nuage"/></svg>Météo sur 3 jours</button></div></div>
  <form class="carte pile" id="parler"><label class="champ"><span>Faire parler le réveil</span><input id="texte" maxlength="500" placeholder="Le repas est prêt" autocomplete="off"></label><div><button class="bouton">Dire</button></div></form>
 </section>
 <section role="tabpanel" id="voix" aria-labelledby="t-voix" tabindex="-1" hidden>
- <div class="serre"><h2>Que demander ?</h2><p class="doux">Dites votre mot clé, ou appuyez brièvement sur le bouton du haut, puis parlez. Touchez une phrase pour l’essayer d’ici.</p></div>
- <div class="carte pile" id="phrases"></div>
- <form class="carte pile" id="commande"><label class="champ"><span>Essayer une autre phrase</span><input id="phrase" maxlength="300" autocomplete="off" placeholder="Réveille-moi demain à 7 h 20"></label><div><button class="bouton">Envoyer</button></div><p id="derniere" class="doux"></p></form>
+ <div class="serre" data-si="phrases"><h2>Que demander ?</h2><p class="doux">Dites votre mot clé, ou appuyez brièvement sur le bouton du haut, puis parlez. Touchez une phrase pour l’essayer d’ici.</p></div>
+ <div class="carte pile" id="phrases" data-si="phrases"></div>
+ <form class="carte pile" id="commande" data-si="phrases"><label class="champ"><span>Essayer une autre phrase</span><input id="phrase" maxlength="300" autocomplete="off" placeholder="Réveille-moi demain à 7 h 20"></label><div><button class="bouton">Envoyer</button></div><p id="derniere" class="doux"></p></form>
  <div class="carte pile"><div class="serre"><h3>Mot clé</h3><p id="etatMot"></p></div>
   <p class="doux">Le réveil affichera « OK BONJOUR » : dites plutôt le mot de votre choix, quatre fois, de la même façon, dans une pièce calme.</p>
   <div class="ligne"><button class="bouton neutre" id="motOui">Enregistrer un mot clé</button><button class="texte" id="motNon" hidden>Annuler l’enregistrement</button></div></div>
 </section>
 <section role="tabpanel" id="reglages" aria-labelledby="t-reglages" tabindex="-1" hidden>
  <div class="carte pile"><h2>Volumes</h2>
-  <label class="reglage"><span>Alarme</span><output></output><input type="range" min="0" max="7" data-cle="volume.alarme" data-unite="sur8"></label>
-  <label class="reglage"><span>Voix</span><output></output><input type="range" min="0" max="7" data-cle="volume.annonce" data-unite="sur8"></label>
-  <label class="reglage"><span>Radio</span><output></output><input type="range" min="0" max="7" data-cle="volume.radio" data-unite="sur8"></label></div>
+  <label class="reglage"><span id="nomVolume">Alarme</span><output></output><input type="range" min="0" max="7" data-cle="volume.alarme" data-unite="sur8"></label>
+  <label class="reglage" data-si="volumes"><span>Voix</span><output></output><input type="range" min="0" max="7" data-cle="volume.annonce" data-unite="sur8"></label>
+  <label class="reglage" data-si="volumes"><span>Radio</span><output></output><input type="range" min="0" max="7" data-cle="volume.radio" data-unite="sur8"></label></div>
  <div class="carte pile"><h2>Écran</h2>
   <fieldset class="champ" style="border:0;padding:0;margin:0"><legend class="quand" style="padding:0 0 6px">Cadran le jour</legend><div class="choix"><label><input type="radio" name="cadran" value="1" data-cle="affichage.cadran" data-nombre><span>Aiguilles</span></label><label><input type="radio" name="cadran" value="2" data-cle="affichage.cadran" data-nombre><span>Chiffres</span></label></div></fieldset>
   <label class="reglage"><span>Luminosité le jour</span><output></output><input type="range" min="5" max="100" step="5" data-cle="affichage.jour" data-unite="%"></label>
-  <label class="ligne entre"><span>Mode nuit automatique</span><input type="checkbox" role="switch" class="inter" data-cle="affichage.auto"></label>
+  <label class="ligne entre" data-si="nuit"><span>Mode nuit automatique</span><input type="checkbox" role="switch" class="inter" data-cle="affichage.auto"></label>
   <div class="pile" id="nuit"><fieldset class="champ" style="border:0;padding:0;margin:0"><legend class="quand" style="padding:0 0 6px">Cadran la nuit</legend><div class="choix"><label><input type="radio" name="cadranNuit" value="1" data-cle="affichage.cadran_nuit" data-nombre><span>Aiguilles</span></label><label><input type="radio" name="cadranNuit" value="2" data-cle="affichage.cadran_nuit" data-nombre><span>Chiffres</span></label></div></fieldset>
    <label class="reglage"><span>Luminosité la nuit</span><output></output><input type="range" min="1" max="100" data-cle="affichage.nuit" data-unite="%"></label>
    <label class="champ"><span>Commence à</span><input type="time" required data-cle="affichage.debut"></label>
    <p class="doux petit">Se termine juste avant la première alarme du matin. Sans alarme, à ces heures :</p>
    <div class="ligne entre"><label class="champ" style="flex:1"><span>En semaine</span><input type="time" required data-cle="affichage.fin"></label><label class="champ" style="flex:1"><span>Le week-end</span><input type="time" required data-cle="affichage.fin_weekend"></label></div></div></div>
+ <div class="carte pile" id="radioDefaut" hidden><h2>Radio</h2><label class="champ"><span>Radio par défaut</span><select data-cle="radio.station" class="liste-stations"></select><span class="doux petit">Celle que le réveil met quand vous dites « mets la radio », sans préciser.</span></label></div>
  <div class="carte pile"><h2>Durées</h2>
   <label class="champ"><span>Report de l’alarme (minutes)</span><input type="number" inputmode="numeric" min="1" max="60" step="1" required data-cle="rappel_minutes" data-nombre><span class="doux petit">Après un appui court pendant la sonnerie, de 1 à 60 minutes.</span></label>
-  <label class="champ"><span>Arrêt automatique de la radio</span><select data-cle="radio.minutes" data-nombre><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 heure</option><option value="120">2 heures</option></select></label></div>
+  <label class="champ" data-si="radio-minutes"><span>Arrêt automatique de la radio</span><select data-cle="radio.minutes" data-nombre><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 heure</option><option value="120">2 heures</option></select></label></div>
 </section>
 </main>
 <div id="flottant"><div id="messages" role="status" style="display:grid;gap:10px;box-shadow:none"></div>
@@ -222,12 +234,25 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
    <div class="pile" id="zoneJours"><div class="jours" id="eJours" role="group" aria-label="Jours"></div><div class="phrases"><button type="button" data-jours="0,1,2,3,4">Semaine</button><button type="button" data-jours="5,6">Week-end</button><button type="button" data-jours="0,1,2,3,4,5,6">Tous les jours</button></div></div>
    <div class="ligne entre note" id="zoneSauf" hidden><span></span><button type="button" class="texte">Rétablir</button></div></div>
   <div class="pile"><label class="champ"><span>Sonnerie</span><select id="eSon"></select></label><div><button type="button" class="texte" id="eEssai">Écouter sur le réveil dans 20 secondes</button></div></div>
-  <div class="pile"><h3>Selon la météo</h3><div class="grille" id="eMeteo" role="radiogroup" aria-label="Condition météo"></div>
+  <div class="pile" data-si="condition"><h3>Selon la météo</h3><div class="grille" id="eMeteo" role="radiogroup" aria-label="Condition météo"></div>
    <label class="champ" id="zoneEffet"><span>Dans ce cas</span><select id="eEffet"></select><span class="doux petit" id="aideMeteo"></span></label>
    <div id="zonePrevision"><button type="button" class="texte" id="ePrevision">Voir la prévision actuelle</button></div></div>
   <div id="zoneRetirer"><button type="button" class="texte" id="eRetirer">Supprimer cette alarme</button></div>
  </div>
  <div class="pied"><div id="bilan" aria-live="polite" class="serre"></div><div class="deux"><button type="button" class="bouton neutre" id="eAnnuler">Annuler</button><button class="bouton plein" id="eSauver">Enregistrer</button></div></div>
+</form></dialog>
+<dialog id="fenetreRadio" aria-labelledby="titreRadio"><form novalidate>
+ <div class="sommet"><h2 id="titreRadio"></h2></div>
+ <div class="corps">
+  <div class="pile" id="zoneChercher"><label class="champ"><span>Chercher une radio</span><input id="rChercher" type="search" maxlength="60" autocomplete="off" placeholder="Son nom, par exemple Jazz Radio"></label><div class="trouvees" id="rTrouvees" aria-live="polite"></div>
+   <p class="doux petit">Ou remplissez vous-même :</p></div>
+  <label class="champ"><span>Nom</span><input id="rNom" maxlength="30" autocomplete="off"><span class="doux petit">C’est aussi ce que vous direz au réveil : « mets » suivi du nom.</span></label>
+  <label class="champ"><span>Adresse du flux</span><input id="rUrl" type="url" inputmode="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://"><span class="doux petit">MP3 ou AAC en direct, comme sur les serveurs Icecast.</span></label>
+  <div class="ligne" style="align-items:flex-start;gap:16px;flex-wrap:nowrap"><img class="apercu" id="rApercu" alt="Aperçu du logo"><div class="pile" style="flex:1;min-width:0"><label class="champ"><span>Logo (facultatif)</span><input id="rLogo" type="url" inputmode="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Lien vers une image"></label>
+   <div><button type="button" class="texte" id="rFichier">Choisir une image sur cet appareil</button><input type="file" id="rImage" accept="image/*" hidden></div></div></div>
+  <div id="zoneRetirerRadio"><button type="button" class="texte" id="rRetirer">Supprimer cette radio</button></div>
+ </div>
+ <div class="pied"><div id="rBilan" aria-live="polite" class="serre"></div><div class="deux"><button type="button" class="bouton neutre" id="rAnnuler">Annuler</button><button class="bouton plein" id="rSauver">Enregistrer</button></div></div>
 </form></dialog>
 <script>
 "use strict";
@@ -239,7 +264,8 @@ const AIDE={pluie:"Pluie prévue dans les 2 heures qui suivent.",neige:"Au moins
 const EFFETS=[["annuler","Ne pas sonner"],...[60,45,30,15].map(n=>[-n,"Sonner "+n+" min plus tôt"]),...[15,30,60,120].map(n=>[n,"Sonner "+n+" min plus tard"])];
 const PHRASES={"Alarmes":["Réveille-moi demain à 7 heures","À quelle heure est mon réveil ?","Annule l’alarme"],"Le jour":["Quel temps fera-t-il demain ?","Mes rendez-vous","Quelle heure est-il ?","Bonne nuit"],"Écouter":["Mets la radio","Mets le journal","Plus fort","Arrête la radio"],"Pour rire":["Raconte une blague","Tais-toi","C’est une bonne situation, ça, scribe ?"]};
 const DEFAUTS={annonce:{active:false,ecran:false,prenom:""},radio:{station:"la-1ere",apres:false,journal:false,minutes:30},volume:{alarme:4,annonce:2,radio:2},affichage:{cadran:1,jour:100,auto:true,cadran_nuit:2,nuit:20,debut:"22:00",fin:"07:00",fin_weekend:"08:00"},rappel_minutes:9};
-let etat=null,joignable=true,occupe=0,change={},edite=null;
+let etat=null,joignable=true,occupe=0,change={},edite=null,choix=null;try{choix=localStorage.getItem("reveil")}catch{}
+const sait=c=>!etat?.capacites||etat.capacites.includes(c),avec=u=>choix?u+(u.includes("?")?"&":"?")+"reveil="+encodeURIComponent(choix):u;
 const copie=x=>JSON.parse(JSON.stringify(x)),pareil=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function el(t,p={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(p)){if(k.includes("-")||k==="role")n.setAttribute(k,v);else n[k]=v}n.append(...e);return n}
 function icone(n){const s=document.createElementNS("http://www.w3.org/2000/svg","svg"),u=document.createElementNS("http://www.w3.org/2000/svg","use");s.setAttribute("class","i");s.setAttribute("aria-hidden","true");u.setAttribute("href","#"+n);s.append(u);return s}
@@ -258,14 +284,27 @@ const passee=r=>"date"in r&&!suivante(r);
 function repetition(r){if("date"in r){const[y,m,j]=r.date.split("-").map(Number),t=jour(new Date(y,m-1,j));return t[0].toUpperCase()+t.slice(1)}
   const n=J.map((j,i)=>r.jours.includes(j)?i:-1).filter(i=>i>=0),s=n.join();
   return{"0,1,2,3,4,5,6":"Tous les jours","0,1,2,3,4":"Du lundi au vendredi","5,6":"Le week-end"}[s]||(n.length===1?"Chaque "+JOURS[n[0]]:n.map(i=>JOURS[i].slice(0,3)+".").join(", "))}
+const nomRadio=k=>"Radio : "+(etat.stations.find(s=>s[0]===k)?.[1]||k);
 const effet=c=>(METEO.find(m=>m[0]===c.si)?.[2]||"")+" : "+(EFFETS.find(e=>e[0]===c.effet)?.[1]||"").toLowerCase();
 
 /* serveur */
 class Refus extends Error{constructor(m,c,d){super(m);this.code=c;this.donnees=d}}
-async function appel(url,corps,entetes={}){let r;
-  try{r=await fetch(url,corps===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-Reveil":"1",...entetes},body:JSON.stringify(corps)})}
+async function appel(url,corps,entetes={}){let r;const pour=choix;
+  try{r=await fetch(avec(url),corps===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-Reveil":"1",...entetes},body:JSON.stringify(corps)})}
   catch{joignable=false;bandeau();throw new Refus("Le serveur ne répond pas. Rien n’a été enregistré.",0)}
-  joignable=true;const d=await r.json().catch(()=>({}));if(!r.ok)throw new Refus(d.erreur||"Demande refusée",r.status,d);return d}
+  joignable=true;const d=await r.json().catch(()=>({}));if(pour!==choix)throw new Refus("Vous avez changé de réveil entre-temps.",1);
+  if(r.status===404&&pour&&d.erreur==="Réveil inconnu"){retenir(null);throw new Refus("Ce réveil n’existe plus.",404)}if(!r.ok)throw new Refus(d.erreur||"Demande refusée",r.status,d);return d}
+/* plusieurs reveils */
+function retenir(id){choix=id;try{id?localStorage.setItem("reveil",id):localStorage.removeItem("reveil")}catch{}}
+let reveilsVus="",rubriques="";
+function changerReveil(id){if(id===choix)return;if(Object.keys(change).length){reveilsVus="";selecteur(etat);return dire("Enregistrez ou annulez d’abord vos modifications.",{faute:true})}
+  retenir(id);etat=null;reveilsVus="";tour(true)}
+function selecteur(d){const l=d?.reveils||[],s=JSON.stringify([l,d?.reveil]);if(s===reveilsVus)return;reveilsVus=s;const plusieurs=l.length>1,actif=$("reveils").contains(document.activeElement);$("reveils").hidden=!plusieurs;$("lien").hidden=plusieurs;
+  $("reveils").replaceChildren(...l.map(r=>el("label",{title:r.connecte?"Connecté":"Absent"},el("input",{type:"radio",name:"reveil",value:r.id,checked:r.id===d.reveil,"aria-label":r.nom+(r.connecte?", connecté":", absent"),onchange(){changerReveil(r.id)}}),
+    el("span",{className:r.connecte?"":"absent"},el("i"),r.nom))));if(actif)$("reveils").querySelector(":checked")?.focus()}
+function rubriquesDuServeur(d){const s=JSON.stringify([d.capacites,d.phrases]);if(s===rubriques)return;rubriques=s;tous("[data-si]").forEach(n=>n.hidden=!sait(n.dataset.si));$("radioDefaut").hidden=!d.capacites?.includes("radio-defaut");
+  const seul=!!d.capacites?.includes("volume-unique");$("nomVolume").textContent=seul?"Volume du réveil":"Alarme";$("nomVolume2").textContent=seul?"Volume":"Volume de la radio";
+  proposer(d.phrases||PHRASES);if(tous("[role=tab][aria-selected=true]")[0]?.hidden)ouvrir("alarmes")}
 /* Applique une modification aux reglages les plus recents, meme s'ils ont change ailleurs. */
 async function modifier(f){occupe++;try{for(let n=0;;n++){const c=copie(etat.config);f(c);
   try{recevoir(await appel("/api/config",c,{"X-Version":etat.version}));return}
@@ -277,9 +316,9 @@ function dire(texte,{faute=false,action,nom}={}){const b=$("messages");while(b.c
   if(faute)m.append(el("button",{type:"button",textContent:"Fermer",onclick(){m.remove()}}));else setTimeout(()=>m.remove(),action?9000:6000);b.append(m)}
 
 /* onglets */
-const onglets=tous("[role=tab]");
+const onglets=tous("[role=tab]");const visibles=()=>onglets.filter(o=>!o.hidden);
 function ouvrir(nom,focus){const t=onglets.find(o=>o.id==="t-"+nom)||onglets[0];onglets.forEach(o=>{const s=o===t;o.setAttribute("aria-selected",s);o.tabIndex=s?0:-1;$(o.getAttribute("aria-controls")).hidden=!s});if(focus)t.focus();const h="#"+t.id.slice(2);if(location.hash!==h)history.replaceState(null,"",h);scrollTo(0,0)}
-onglets.forEach((o,i)=>{o.onclick=()=>ouvrir(o.id.slice(2));o.onkeydown=e=>{const p={ArrowRight:1,ArrowLeft:-1}[e.key];if(p)ouvrir(onglets[(i+p+onglets.length)%onglets.length].id.slice(2),true)}});
+onglets.forEach(o=>{o.onclick=()=>ouvrir(o.id.slice(2));o.onkeydown=e=>{const p={ArrowRight:1,ArrowLeft:-1}[e.key],v=visibles(),k=v.indexOf(o);if(p)ouvrir(v[(k+p+v.length)%v.length].id.slice(2),true)}});
 addEventListener("hashchange",()=>ouvrir(location.hash.slice(1)));
 
 /* reglages a valider : `change` ne contient que ce qui differe */
@@ -296,12 +335,12 @@ function reglages(){champs.forEach(n=>{const v=valeur(n.dataset.cle);
   const parle=!!valeur("annonce.active"),lieu=valeur("annonce.lieu"),e=tous('[data-cle="annonce.ecran"]')[0];e.disabled=!parle||!lieu;
   $("aideEcran").textContent=!parle?"Activez d’abord l’étape « Il vous parle ».":!lieu?"Choisissez d’abord une commune.":"Sur l’écran rond, pendant qu’il parle.";
   $("lieu").textContent=lieu?lieu.nom:"Aucune : la météo ne sera pas annoncée.";$("changerLieu").textContent=lieu?"Changer":"Choisir";
-  $("nuit").hidden=!valeur("affichage.auto");$("sauver").hidden=!Object.keys(change).length}
+  $("nuit").hidden=!sait("nuit")||!valeur("affichage.auto");$("sauver").hidden=!Object.keys(change).length}
 $("abandonner").onclick=()=>{change={};document.activeElement.blur();reglages();$("chercher").hidden=true;dire("Modifications annulées")};
 $("enregistrer").onclick=async function(){const faux=champs.find(n=>!n.checkValidity()&&!n.closest("#nuit[hidden]"));
   if(faux){ouvrir(faux.closest("[role=tabpanel]").id);faux.focus();faux.setAttribute("aria-invalid","true");faux.oninput=()=>faux.removeAttribute("aria-invalid");return dire(faux.min?"Entrez un nombre entier de "+faux.min+" à "+faux.max+".":"Cette heure est incomplète.",{faute:true})}
   const envoi=copie(change);this.disabled=true;this.textContent="Enregistrement…";
-  try{await modifier(c=>{for(const[cle,v]of Object.entries(envoi)){const[s,k]=cle.split(".");if(k)c[s]={...(s==="annonce"?{}:DEFAUTS[s]),...c[s],[k]:typeof v==="string"?v.trim():v};else c[s]=v}});
+  try{await modifier(c=>{for(const[cle,v]of Object.entries(envoi)){if(cle==="volume.alarme"&&!sait("volumes")){c.volume={alarme:v,annonce:v,radio:v};continue}const[s,k]=cle.split(".");if(k)c[s]={...(s==="annonce"?{}:DEFAUTS[s]),...c[s],[k]:typeof v==="string"?v.trim():v};else c[s]=v}});
     for(const k in envoi)if(pareil(change[k],envoi[k]))delete change[k];document.activeElement.blur();reglages();dire(etat.connecte?"Réglages enregistrés.":"Réglages enregistrés. Le réveil n’est pas connecté : il les recevra à son retour.")}
   catch(e){dire(e.message,{faute:true})}finally{this.disabled=false;this.textContent="Enregistrer"}};
 addEventListener("beforeunload",e=>{if(Object.keys(change).length||edite&&!pareil(edite.r,edite.avant))e.preventDefault()});
@@ -309,8 +348,8 @@ addEventListener("beforeunload",e=>{if(Object.keys(change).length||edite&&!parei
 /* affichage de l'etat */
 function bandeau(){const c=joignable&&etat?.connecte;$("lien").className="lien "+(c?"oui":"non");$("lien").lastChild.textContent=!joignable?"Serveur injoignable":c?"Réveil connecté":"Réveil absent";
   $("avis").hidden=!!c;$("avis").textContent=!joignable?"Le serveur ne répond pas. Les alarmes déjà reçues par le réveil sonneront quand même.":"Le réveil n’est pas connecté. Les alarmes déjà reçues sonneront ; les changements partiront à son retour.";
-  tous("[data-action],#journalRts,.station,#parler .bouton,#commande .bouton,#phrases button,#motOui,#eEssai").forEach(b=>b.disabled=!c)}
-function recevoir(d){const avant=etat;etat=d;bandeau();prochaine();ecoute();
+  tous("[data-action],#journalRts,.station:not(.ajout),#parler .bouton,#commande .bouton,#phrases button,#motOui,#eEssai").forEach(b=>b.disabled=!c)}
+function recevoir(d){const avant=etat;etat=d;if(d.reveil&&!choix)retenir(d.reveil);selecteur(d);rubriquesDuServeur(d);bandeau();prochaine();ecoute();
   if(!avant||!pareil([avant.config,avant.sonneries,avant.connecte],[d.config,d.sonneries,d.connecte]))liste();
   for(const k in change)if(pareil(change[k],lu(k)))delete change[k];reglages();
   if(!avant||!pareil(avant.agendas,d.agendas))$("agendas").replaceChildren(...d.agendas.length?d.agendas.map(a=>el("div",{className:"ligne entre"},el("span",{textContent:a.nom}),el("button",{type:"button",className:"texte",textContent:"Retirer",onclick(){if(confirm("Retirer l’agenda « "+a.nom+" » ? Il faudra recoller son lien pour le remettre."))agir("/api/agenda/retirer",{id:a.id},"Agenda retiré.")}}))):[el("span",{className:"doux",textContent:"Aucun agenda."})]);
@@ -331,7 +370,7 @@ function liste(){const r=[...etat.config.reveils].sort((a,b)=>passee(a)-passee(b
   const cartes=r.map(r=>{const eteinte=r.actif===false||passee(r),[t,c]=statut(r),rep=repetition(r);
     const inter=el("input",{type:"checkbox",className:"inter",role:"switch",checked:!eteinte,disabled:passee(r),"aria-label":"Alarme de "+r.heure+", "+rep,async onchange(){const v=this.checked;this.disabled=true;
       try{await modifier(c=>{const x=c.reveils.find(x=>x.nom===r.nom);if(x)x.actif=v});dire(bilanAlarme(r.nom))}catch(e){dire(e.message,{faute:true});liste()}}});
-    const details=[SONS[(r.son||1)-1]];if(r.condition)details.push(effet(r.condition));const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));
+    const details=[r.radio?nomRadio(r.radio):SONS[(r.son||1)-1]];if(r.condition)details.push(effet(r.condition));const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));
     if(sauf.length)details.push("sauf le "+sauf.map(d=>+d.slice(8)+"."+d.slice(5,7)).join(", "));
     return el("div",{className:"carte alarme"+(eteinte?" eteinte":"")},el("button",{type:"button",className:"ouvre","aria-label":"Modifier l’alarme de "+r.heure+", "+rep,onclick(){editer(r)}},el("span",{className:"h",textContent:r.heure}),
       el("span",{className:"serre"},el("span",{className:"quand",textContent:rep}),el("span",{className:"doux petit",textContent:details.join(" · ")}),el("span",{className:"etat "+c,textContent:t}))),inter)});
@@ -345,19 +384,20 @@ function bilanAlarme(nom){const r=etat.config.reveils.find(r=>r.nom===nom),s=eta
 
 /* editeur d'alarme */
 const D=$("editeur");
-$("eSon").append(...SONS.map((n,i)=>el("option",{value:i+1,textContent:n})));$("eEffet").append(...EFFETS.map(([v,n])=>el("option",{value:v,textContent:n})));
+function sonneries(){const o=SONS.map((n,i)=>el("option",{value:i+1,textContent:n}));
+  $("eSon").replaceChildren(...etat?.capacites?.includes("alarme-radio")?[el("optgroup",{label:"Sonneries"},...o),el("optgroup",{label:"Radios"},...etat.stations.map(([k,n])=>el("option",{value:"radio:"+k,textContent:n})))]:o)}$("eEffet").append(...EFFETS.map(([v,n])=>el("option",{value:v,textContent:n})));
 $("eJours").append(...J.map((j,i)=>el("button",{type:"button",textContent:j[0].toUpperCase(),"aria-label":JOURS[i],onclick(){edite.r.jours=J.filter(x=>x===j?!edite.r.jours.includes(j):edite.r.jours.includes(x));editeur()}})));
 $("eMeteo").append(...METEO.map(([v,i,n])=>el("label",{className:"tuile"},el("input",{type:"radio",name:"meteo",value:v,onchange(){if(v)edite.r.condition={si:v,effet:edite.r.condition?.effet??(v==="pluie"?"annuler":-15)};else delete edite.r.condition;editeur()}}),el("span",{},icone(i),n))));
 function editer(r){const neuve=!r;if(neuve)r={nom:"a"+Date.now().toString(36),actif:true,heure:"07:00",jours:J.slice(0,5)};
   edite={neuve,r:copie(r),avant:copie(r),jours:"date"in r?J.slice(0,5):r.jours,tente:false};if(passee(r)){delete edite.r.date}
   if(!("date"in edite.r)&&!edite.r.jours){edite.r.date="";edite.r.date=prochaineDate(edite.r.heure)}
-  $("titreEditeur").textContent=neuve?"Nouvelle alarme":"Modifier l’alarme";$("eHeure").value=r.heure;$("eSauver").textContent="Enregistrer";$("eSauver").disabled=false;editeur();D.showModal();tous(".corps")[0].scrollTop=0}
+  $("titreEditeur").textContent=neuve?"Nouvelle alarme":"Modifier l’alarme";$("eHeure").value=r.heure;$("eSauver").textContent="Enregistrer";$("eSauver").disabled=false;sonneries();editeur();D.showModal();tous(".corps")[0].scrollTop=0}
 function prochaineDate(h){const[a,b]=h.split(":").map(Number),n=new Date();return iso(plus(a*60+b>n.getHours()*60+n.getMinutes()?0:1))}
 function controle(){const r=edite.r;if(!r.heure)return"Choisissez une heure.";if("date"in r){if(!r.date)return"Choisissez une date.";if(!suivante({...r,sauf:[]}))return"Cette date et cette heure sont déjà passées."}else if(!r.jours.length)return"Choisissez au moins un jour.";return""}
 function editeur(){const r=edite.r,une="date"in r;tous('[name=genre]').forEach(n=>n.checked=(n.value==="date")===une);$("zoneDate").hidden=!une;$("zoneJours").hidden=une;
   if(une){$("eDate").min=iso(new Date());if(document.activeElement!==$("eDate"))$("eDate").value=r.date}else tous("button",$("eJours")).forEach((b,i)=>b.setAttribute("aria-pressed",r.jours.includes(J[i])));
   const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));$("zoneSauf").hidden=!sauf.length;$("zoneSauf").firstChild.textContent="Ne sonnera pas le "+sauf.map(d=>+d.slice(8)+"."+d.slice(5,7)).join(", ")+".";
-  $("eSon").value=r.son||1;tous("[name=meteo]").forEach(n=>n.checked=n.value===(r.condition?.si||""));$("zoneEffet").hidden=!r.condition;if(r.condition){$("eEffet").value=r.condition.effet;$("aideMeteo").textContent=AIDE[r.condition.si]+" Vérifié 10 minutes avant l’heure la plus proche. Si la météo est indisponible, l’alarme sonne à l’heure normale."}
+  $("eSon").value=r.radio?"radio:"+r.radio:r.son||1;$("eEssai").parentNode.hidden=!!r.radio;tous("[name=meteo]").forEach(n=>n.checked=n.value===(r.condition?.si||""));$("zoneEffet").hidden=!r.condition;if(r.condition){$("eEffet").value=r.condition.effet;$("aideMeteo").textContent=AIDE[r.condition.si]+" Vérifié 10 minutes avant l’heure la plus proche. Si la météo est indisponible, l’alarme sonne à l’heure normale."}
   const enregistree=!edite.neuve&&pareil(r,edite.avant);$("zonePrevision").hidden=!r.condition||!enregistree||r.actif===false;$("zoneRetirer").hidden=edite.neuve;
   const faute=controle(),b=[];
   if(faute)b.push(el("p",{className:edite.tente?"erreur":"doux",textContent:faute}));
@@ -370,7 +410,7 @@ function editeur(){const r=edite.r,une="date"in r;tous('[name=genre]').forEach(n
 tous("[name=genre]").forEach(n=>n.onchange=()=>{const r=edite.r;if(n.value==="date"){edite.jours=r.jours;delete r.jours;delete r.sauf;r.date=prochaineDate(r.heure||"07:00")}else{delete r.date;delete r.sauf;r.jours=[...edite.jours]}editeur()});
 tous("[data-jours]").forEach(b=>b.onclick=()=>{edite.r.jours=b.dataset.jours.split(",").map(i=>J[i]);editeur()});
 $("eHeure").oninput=function(){edite.r.heure=this.value;const x=edite;if(x.neuve&&"date"in x.r&&this.value)x.r.date=prochaineDate(this.value);editeur()};
-$("eDate").oninput=function(){edite.r.date=this.value;editeur()};$("eSon").onchange=function(){edite.r.son=+this.value;editeur()};
+$("eDate").oninput=function(){edite.r.date=this.value;editeur()};$("eSon").onchange=function(){if(this.value.startsWith("radio:"))edite.r.radio=this.value.slice(6);else{delete edite.r.radio;edite.r.son=+this.value}editeur()};
 $("eEffet").onchange=function(){edite.r.condition.effet=this.value==="annuler"?this.value:+this.value;editeur()};
 tous("button",$("zoneSauf"))[0].onclick=()=>{delete edite.r.sauf;editeur()};
 $("eEssai").onclick=async()=>{const n=$("eEssai"),t=n.textContent;n.textContent=(await agir("/api/essai",{son:+$("eSon").value}))?"Sonnerie dans 20 secondes. Appui long en haut pour l’arrêter.":"Essai impossible, le réveil ne répond pas.";setTimeout(()=>n.textContent=t,9000)};
@@ -385,33 +425,68 @@ $("ajouter").onclick=()=>etat&&editer();
 
 /* ecouter */
 let stationsVues="";
-function ecoute(){const l=etat.lecture,s=JSON.stringify(etat.stations);
-  if(s!==stationsVues){stationsVues=s;$("station").replaceChildren(...etat.stations.map(([v,n])=>el("option",{value:v,textContent:n})));
-    $("stations").replaceChildren(...etat.stations.map(([v,n])=>{const logo=el("span",{className:"logo"}),i=el("img",{alt:"",src:"/logo/"+v,onerror(){logo.textContent=n.replace(/^(RTS|Radio) /,"").split(" ").map(m=>m[0]).join("").slice(0,2).toUpperCase()}});logo.append(i);
-      return el("button",{type:"button",className:"station",onclick(){agir("/api/radio",{jouer:true,station:v},n+" : demandée au réveil.")}},logo,n)}))}
-  tous(".station").forEach((b,i)=>b.setAttribute("aria-pressed",l?.station===etat.stations[i][0]));
+function ecoute(){const l=etat.lecture,miennes=etat.mes_radios||{},s=JSON.stringify([etat.stations,miennes]);
+  if(s!==stationsVues){stationsVues=s;tous(".liste-stations").forEach(l=>l.replaceChildren(...etat.stations.map(([v,n])=>el("option",{value:v,textContent:n}))));
+    $("stations").replaceChildren(...etat.stations.map(([v,n])=>{const logo=el("span",{className:"logo"}),i=el("img",{alt:"",src:"/logo/"+v+(miennes[v]?"?"+miennes[v].v:etat.logos?"?"+etat.logos:""),onerror(){logo.textContent=n.replace(/^(RTS|Radio) /,"").split(" ").map(m=>m[0]).join("").slice(0,2).toUpperCase()}});logo.append(i);
+      const b=el("button",{type:"button",className:"station","data-station":v,onclick(){agir("/api/radio",{jouer:true,station:v},n+" : demandée au réveil.")}},logo,n);
+      return miennes[v]?el("div",{className:"perso"},b,el("button",{type:"button",className:"crayon","aria-label":"Modifier "+n,onclick(){editerRadio(v)}},icone("crayon"))):b}),
+      ...etat.capacites?.includes("ajout-radio")?[el("button",{type:"button",className:"station ajout",onclick(){editerRadio()}},el("span",{className:"logo",textContent:"+","aria-hidden":"true"}),"Ajouter")]:[]);bandeau()}
+  tous("[data-station]").forEach(b=>b.setAttribute("aria-pressed",l?.station===b.dataset.station));
   $("lectureNom").textContent=l?l.nom:"Rien ne joue";$("arreter").hidden=!l;
-  $("lectureEtat").textContent=!l?"Touchez une station pour l’écouter sur le réveil.":l.entendue?"En cours, arrêt à "+heure(new Date(l.fin*1000))+".":"Le réveil prépare le son…";
+  $("lectureEtat").textContent=!l?"Touchez une station pour l’écouter sur le réveil.":l.entendue?(l.fin?"En cours, arrêt à "+heure(new Date(l.fin*1000))+".":"En cours."):"Le réveil prépare le son…";
   const v=lu("volume.radio");$("volRadio").textContent=v+1+" / 8";$("moins").disabled=v<=0;$("plus").disabled=v>=7}
-for(const[i,n]of[["moins",-1],["plus",1]])$(i).onclick=async()=>{try{await modifier(c=>{c.volume={...DEFAUTS.volume,...c.volume};c.volume.radio=Math.min(7,Math.max(0,c.volume.radio+n))})}catch(e){dire(e.message,{faute:true})}};
+for(const[i,n]of[["moins",-1],["plus",1]])$(i).onclick=async()=>{try{await modifier(c=>{c.volume={...DEFAUTS.volume,...c.volume};const v=Math.min(7,Math.max(0,c.volume.radio+n));if(sait("volumes"))c.volume.radio=v;else c.volume={alarme:v,annonce:v,radio:v}})}catch(e){dire(e.message,{faute:true})}};
 $("arreter").onclick=()=>agir("/api/radio",{jouer:false},"Arrêté.");
 $("journalRts").onclick=()=>agir("/api/radio",{jouer:true,journal:true},"Journal demandé, il démarre dans quelques secondes.");
 const ACTIONS={essai:["/api/essai","Le réveil sonnera dans 1 minute."],annonce:["/api/annonce","Annonce envoyée au réveil."],meteo:["/api/meteo","Météo envoyée au réveil."]};
 tous("[data-action]").forEach(b=>b.onclick=()=>agir(ACTIONS[b.dataset.action][0],{},ACTIONS[b.dataset.action][1]));
 $("parler").onsubmit=async e=>{e.preventDefault();const t=$("texte").value.trim();if(!t)return $("texte").focus();if(await agir("/api/parler",{texte:t},"Texte envoyé au réveil."))$("texte").value=""};
 
+/* ajouter une radio */
+const F=$("fenetreRadio");let fiche=null,attente=0;
+const initiales=n=>n.replace(/^radio /i,"").split(/\s+/).map(m=>m[0]).join("").slice(0,3).toUpperCase()||"?";
+const bilanRadio=(t,c="erreur")=>$("rBilan").replaceChildren(...t?[el("p",{className:c,textContent:t})]:[]);
+const charger=src=>new Promise((ok,non)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>non(new Error("Cette image est illisible."));i.src=src});
+/* Redessine le logo : un carre pour la page, un format large pour l'ecran rond du reveil. */
+function dessiner(img,nom){const L=img?img.naturalWidth||500:0,H=img?img.naturalHeight||500:0;let fond,vide=false;
+  if(img){const c=el("canvas",{width:100,height:100}),x=c.getContext("2d");x.drawImage(img,0,0,100,100);const p=(a,b)=>x.getImageData(a,b,1,1).data;let q=p(2,2);vide=q[3]<250;if(vide)q=p(50,3);fond=q[3]<250?"#fff":`rgb(${q[0]},${q[1]},${q[2]})`}
+  else fond=`hsl(${[...nom].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7)} 55% 34%)`;
+  const faire=(l,h,cote)=>{const c=el("canvas",{width:l,height:h}),x=c.getContext("2d");x.fillStyle=fond;x.fillRect(0,0,l,h);
+    if(img){const k=Math.min(cote/L,cote/H);x.drawImage(img,(l-L*k)/2,(h-H*k)/2,L*k,H*k)}else{const t=initiales(nom);x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.font=`600 ${cote*(t.length>2?.36:.46)}px system-ui,sans-serif`;x.fillText(t,l/2,h/2)}
+    return c.toDataURL("image/jpeg",.88)};
+  return{logos:faire(256,256,vide&&fond==="#fff"?220:256),ecrans:faire(480,272,190)}}
+function apercu(){if(!fiche)return;fiche.dessin=fiche.img||!fiche.garde?dessiner(fiche.img,$("rNom").value.trim()):null;$("rApercu").src=fiche.dessin?fiche.dessin.logos:"/logo/"+fiche.id+"?"+etat.mes_radios[fiche.id].v}
+function editerRadio(id){const r=id&&etat.mes_radios[id];fiche={id,img:null,garde:!!id,dessin:null};$("titreRadio").textContent=id?"Modifier la radio":"Ajouter une radio";$("rNom").value=r?r.nom:"";$("rUrl").value=r?r.url:"";
+  $("rLogo").value=$("rChercher").value=$("rImage").value="";$("rTrouvees").replaceChildren();$("zoneChercher").hidden=!!id;$("zoneRetirerRadio").hidden=!id;bilanRadio();$("rSauver").disabled=false;$("rSauver").textContent="Enregistrer";apercu();F.showModal();tous(".corps",F)[0].scrollTop=0}
+const fermerRadio=()=>{fiche=null;F.close()};
+async function logoDepuis(url){const f=fiche;if(!url){f.img=null;return apercu()}bilanRadio("Chargement du logo…","doux");
+  try{const i=await charger((await appel("/api/radio/logo",{url})).image);if(fiche!==f)return;f.img=i;apercu();bilanRadio()}catch(e){if(fiche===f)bilanRadio(e.message)}}
+$("rNom").oninput=()=>{if(!fiche.img)apercu()};$("rLogo").onchange=function(){logoDepuis(this.value.trim())};$("rFichier").onclick=()=>$("rImage").click();
+$("rImage").onchange=function(){const f=this.files[0],moi=fiche;if(!f)return;if(f.size>15e6)return bilanRadio("Cette image est trop lourde.");const l=new FileReader();l.onload=async()=>{try{const i=await charger(l.result);if(fiche===moi){moi.img=i;$("rLogo").value="";apercu();bilanRadio()}}catch(e){bilanRadio(e.message)}};l.readAsDataURL(f)};
+$("rChercher").onkeydown=e=>{if(e.key==="Enter")e.preventDefault()};
+$("rChercher").oninput=function(){const q=this.value.trim(),n=++attente;clearTimeout(this.t);if(q.length<2)return $("rTrouvees").replaceChildren();this.t=setTimeout(async()=>{$("rTrouvees").replaceChildren(el("p",{className:"doux petit",textContent:"Recherche…"}));
+  let l,m;try{l=(await appel("/api/radio/chercher",{q})).radios}catch(e){m=e.message}if(n!==attente||!fiche)return;
+  $("rTrouvees").replaceChildren(...l?.length?l.map(x=>el("button",{type:"button",onclick(){attente++;$("rNom").value=x.nom.slice(0,30).trim();$("rUrl").value=x.url;$("rLogo").value=x.logo;$("rTrouvees").replaceChildren();$("rChercher").value="";fiche.img=null;apercu();bilanRadio();if(x.logo)logoDepuis(x.logo)}},el("span",{className:"quand",textContent:x.nom}),el("span",{className:"doux petit",textContent:x.detail}))):[el("p",{className:"doux petit",textContent:m||"Aucune radio trouvée. Vous pouvez remplir les champs vous-même."})])},400)};
+$("rAnnuler").onclick=fermerRadio;F.oncancel=e=>{e.preventDefault();fermerRadio()};
+$("rRetirer").onclick=async()=>{const nom=etat.mes_radios[fiche.id].nom;try{await appel("/api/radio/supprimer",{id:fiche.id});fermerRadio();dire(nom+" : retirée.");tour(true)}catch(e){bilanRadio(e.message)}};
+tous("form",F)[0].onsubmit=async e=>{e.preventDefault();const nom=$("rNom").value.trim(),url=$("rUrl").value.trim(),b=$("rSauver");if(nom.length<2){$("rNom").focus();return bilanRadio("Donnez un nom à cette radio.")}if(!url){$("rUrl").focus();return bilanRadio("Il manque l’adresse du flux.")}
+  if(etat.stations.some(([k,n])=>k!==fiche.id&&n.toLowerCase()===nom.toLowerCase()))return bilanRadio("Une radio porte déjà ce nom.");
+  b.disabled=true;b.textContent="Vérification du flux…";bilanRadio();const moi=fiche;
+  try{const d=await appel("/api/radio/enregistrer",{...moi.id?{id:moi.id}:{},nom,url,...moi.dessin||{}});if(fiche===moi)fermerRadio();dire(nom+(moi.id?" : modifiée.":" : ajoutée ("+d.format+")."));tour(true)}
+  catch(x){if(fiche===moi)bilanRadio(x.message)}finally{b.disabled=false;b.textContent="Enregistrer"}};
+
 /* matin et voix */
 $("changerLieu").onclick=()=>{$("chercher").hidden=!$("chercher").hidden;$("lieux").replaceChildren();if(!$("chercher").hidden)$("commune").focus()};
 $("chercher").onsubmit=async e=>{e.preventDefault();const q=$("commune").value.trim();if(q.length<2)return $("commune").focus();$("lieux").textContent="Recherche…";
   try{const l=await appel("/api/lieux?q="+encodeURIComponent(q));$("lieux").replaceChildren(...l.length?l.map(x=>el("button",{type:"button",textContent:x.nom,onclick(){$("lieux").replaceChildren();$("chercher").hidden=true;$("commune").value="";poser("annonce.lieu",x)}})):["Aucune commune trouvée. Vérifiez l’orthographe."])}catch(x){$("lieux").textContent=x.message}};
 $("agenda").onsubmit=async e=>{e.preventDefault();const l=$("lienAgenda").value.trim();if(!l)return $("lienAgenda").focus();if(await agir("/api/agenda",{lien:l},"Agenda ajouté."))$("lienAgenda").value=""};
-$("phrases").append(...Object.entries(PHRASES).map(([t,l])=>el("div",{className:"champ"},el("span",{textContent:t}),el("div",{className:"phrases"},...l.map(p=>el("button",{type:"button",textContent:p,onclick(){commander(p)}}))))));
+const proposer=P=>$("phrases").replaceChildren(...Object.entries(P).map(([t,l])=>el("div",{className:"champ"},el("span",{textContent:t}),el("div",{className:"phrases"},...l.map(p=>el("button",{type:"button",textContent:p,onclick(){commander(p)}}))))));
 const commander=t=>agir("/api/voix",{texte:t},"« "+t+" » envoyé au réveil.");
 $("commande").onsubmit=async e=>{e.preventDefault();const t=$("phrase").value.trim();if(!t)return $("phrase").focus();if(await commander(t))$("phrase").value=""};
 $("motOui").onclick=async()=>{if(await agir("/api/mot",{commencer:true},"Suivez les consignes sur le réveil.")){$("motNon").hidden=false;setTimeout(()=>$("motNon").hidden=true,90000)}};
 $("motNon").onclick=()=>{$("motNon").hidden=true;agir("/api/mot",{commencer:false},"Enregistrement annulé.")};
 
 ouvrir(location.hash.slice(1));
-async function tour(){if(!occupe)try{const d=await appel("/api/etat");if(!occupe)recevoir(d)}catch{bandeau()}}
+async function tour(force){if(!occupe||force)try{const d=await appel("/api/etat");if(!occupe||force)recevoir(d)}catch(e){if(e.code!==1)bandeau()}}
 tour();setInterval(tour,4000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tour()});
 </script></body></html>

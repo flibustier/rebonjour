@@ -6,10 +6,12 @@
 It speaks to the clock (HTTPS, Socket.IO), keeps the alarms, relays web radios, and offers a small local
 HTTP API to control everything. The protocol is described in ../docs/protocol.md.
 """
-import array, json, math, os, re, ssl, struct, subprocess, sys, threading, time, urllib.request
+import array, json, math, os, re, socket, ssl, struct, subprocess, sys, threading, time, urllib.request
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+
+from page import Page
 
 DEFAULTS = {
     "clocks": [],                       # serial numbers allowed to connect
@@ -41,7 +43,8 @@ def compact(o):
 # ---- alarms -----------------------------------------------------------------
 class Alarms:
     """The server's list is the reference. The clock keeps its own copy and rings without us.
-    An alarm is {"id", "time": "07:30", "days": [0..6] (0 = Monday), "sound", "radio"} or {"id", "timestamp", …} for a single ring."""
+    An alarm is {"id", "time": "07:30", "days": [0..6] (0 = Monday), "sound", "radio"} or {"id", "timestamp", …} for a single ring.
+    From the page: "name", "off": true, "skip": ["2026-12-31"]. "kind" is set on what is not a real alarm: "snooze", "trial"."""
 
     def __init__(self, path, radio_json):
         self.path, self.radio_json, self.lock = path, radio_json, threading.RLock()
@@ -54,8 +57,9 @@ class Alarms:
             json.dump(self.state, f, ensure_ascii=False, indent=1); f.flush(); os.fsync(f.fileno())
         os.replace(self.path + ".tmp", self.path)
 
-    def add(self, d, radios=()):
+    def add(self, d, radios=(), kind=None):
         a = {"sound": d.get("sound", "sound_1"), "radio": d.get("radio")}
+        if kind: a["kind"] = kind
         if a["sound"] not in SOUNDS: raise ValueError("sound must be sound_1 to sound_8")
         if a["radio"] and a["radio"] not in radios: raise ValueError("unknown radio")
         if "timestamp" in d:
@@ -84,11 +88,12 @@ class Alarms:
     def _rings(self, a, days):
         """Future ring times of one alarm. Uses this machine's time zone, daylight saving included."""
         now = time.time()
+        if a.get("off"): return []
         if "timestamp" in a: return [a["timestamp"]] if a["timestamp"] > now else []
         h, m = map(int, a["time"].split(":")); today = datetime.now().date(); out = []
         for k in range(days + 1):
             d = today + timedelta(days=k)
-            if d.weekday() in a.get("days", range(7)):
+            if d.weekday() in a.get("days", range(7)) and d.isoformat() not in a.get("skip", ()):
                 t = int(datetime(d.year, d.month, d.day, h, m).timestamp())
                 if t > now: out.append(t)
         return out
@@ -157,8 +162,11 @@ class Bonjour:
         self.conf, self.sessions, self.n, self.dirty = conf, {}, 0, False
         self.sensor, self.last_rings = None, []
         self.asked = {}                                     # radio -> stop signal of its last request
+        self.playing = {"radio": None, "stream": None, "at": 0}     # at: last time the clock took some sound
+        self.known = set()                                  # ids of the rings the clock has received
         os.makedirs(conf["data"], exist_ok=True)
         self.alarms = Alarms(os.path.join(conf["data"], "alarms.json"), self.radio_json)
+        self.page = Page(self)
 
     def radio_json(self, r):
         d = self.conf["radios"].get(r) or {"name": r}
@@ -182,11 +190,18 @@ class Bonjour:
 
     def cut_radio(self):
         """Ends the relayed streams. The clock keeps the connection open for minutes after it stops playing."""
+        self.playing.update(radio=None, stream=None)
         for stop in list(self.asked.values()): stop.set()
 
     def tell(self, s, d):
         s.respond(d)
-        if isinstance(d, dict) and d.get("action") == 102: self.cut_radio()
+        if not isinstance(d, dict): return
+        a, ids = d.get("action"), {r.get("id") for r in d.get("alarms") or []}
+        if a == 100: self.known = ids
+        elif a in (99, 101, 120): self.known |= ids
+        elif a == 103: self.known -= ids
+        elif a == 102: self.cut_radio()
+        self.page.saw(a)
 
     def respond(self, d):
         s = self.current()
@@ -211,13 +226,15 @@ class Bonjour:
             log("clock connected"); time.sleep(1)
             s.respond({"action": 79001, **self.conf["settings"]})
             self.dirty = s.registered = True                # the keeper then sends the alarms
+            self.page.catch_up()
         elif name == "ASR:":
             self.tell(s, self.answer(str(arg.get("ASR") or "")))
         elif name == "INTERNAL:":
             a, p = arg.get("ACTION"), arg.get("INTERNAL") or {}
             if a in ("SNOOZE", "STOP_ALARM"):               # a radio still loading would start after the snooze and play on: cut it here
                 self.cut_radio()
-            if a == "SNOOZE": s.respond(self.snooze())      # it keeps ringing until we answer
+            if str(a).startswith("TRIGGER_WORD_DETECT") and "BUTTON" not in a: self.page.heard_wake_word()
+            if a == "SNOOZE": self.tell(s, self.snooze())      # it keeps ringing until we answer
             elif a == "SENSOR": self.sensor = self.read_sensor(p)
             elif a != "BIOMETRY": log("clock:", a)
 
@@ -230,14 +247,14 @@ class Bonjour:
         except (KeyError, ValueError): return None          # some clocks send empty values
 
     def snooze(self):
-        return {"action": 120, "alarms": self.expect(self.alarms.rings(self.alarms.add({"timestamp": time.time() + 60 * self.conf["snooze_minutes"]})))}
+        return {"action": 120, "alarms": self.expect(self.alarms.rings(self.alarms.add({"timestamp": time.time() + 60 * self.conf["snooze_minutes"]}, kind="snooze")))}
 
     def expect(self, rings):                                # remember when the clock will ring, see wait_before_sync
         self.last_rings = sorted({*self.last_rings, *(r["timestamp"] for r in rings)})
         return rings
 
-    def add_alarm(self, d):
-        a = self.alarms.add(d, self.conf["radios"])
+    def add_alarm(self, d, kind=None):
+        a = self.alarms.add(d, self.conf["radios"], kind)
         self.respond({"action": 99, "alarms": self.expect(self.alarms.rings(a))})       # offline: sent when the clock comes back
         return a
 
@@ -339,19 +356,29 @@ def beeps():
 
 
 class Radio(Base):
-    """Plain HTTP, for the clock: /radio/<id>.txt (list of addresses) and /radio/<id>.mp3 (relayed stream)."""
+    """Plain HTTP, for the clock: /radio/<id>.txt (list of addresses), /radio/<id>.mp3 (relayed stream, MP3 or AAC), /radio/<id>.jpg (picture of a radio added from the page)."""
 
     def do_GET(self):
-        m = re.fullmatch(r"/radio/([\w-]+)\.(txt|mp3)", urlparse(self.path).path)
+        m = re.fullmatch(r"/radio/([\w-]+)\.(txt|mp3|jpg)", urlparse(self.path).path)
         r = m and self.app.conf["radios"].get(m[1])
         if not r: return self.reply(404, "")
+        if m[2] == "jpg":
+            picture = self.app.page.picture(m[1], "screen")
+            return self.reply(200, picture, "image/jpeg") if picture else self.reply(404, "")
         if m[2] == "txt":                                   # the clock always reads this first, except when it retries a stream by itself
-            self.app.asked[m[1]] = threading.Event()
+            self.app.asked[m[1]] = threading.Event(); self.app.playing.update(radio=m[1], stream=None, at=time.time())
             return self.reply(200, f"{self.app.conf['public_url']}/radio/{m[1]}.mp3\n")
         stop = self.app.asked.setdefault(m[1], threading.Event())
         if stop.is_set(): return self.reply(404, "")
         self.close_connection = True
         self.send_response(200); self.send_header("Content-Type", "audio/mpeg"); self.send_header("Connection", "close"); self.end_headers()
+        self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)      # or the system swallows minutes of sound that nobody hears
+        me = object(); self.app.playing.update(radio=m[1], stream=me, at=time.time())
+        try: self.stream(r, m[1], stop, me)
+        finally:
+            if self.app.playing["stream"] is me: self.app.playing.update(radio=None, stream=None)
+
+    def stream(self, r, id, stop, me):
         tries = started = 0
         while not stop.is_set():                                         # the clock ignores a broken stream and stays silent: reconnect for it
             try:
@@ -361,10 +388,11 @@ class Radio(Base):
                         started = 1
                         try: self.wfile.write(b)
                         except OSError: return              # the clock stopped listening
-            except (OSError, ValueError) as e: log("radio", m[1], repr(e))
+                        if self.app.playing["stream"] is me: self.app.playing["at"] = time.time()
+            except (OSError, ValueError) as e: log("radio", id, repr(e))
             tries += 1
             if tries >= 2 and not started:
-                log("radio", m[1], "does not answer: playing beeps")
+                log("radio", id, "does not answer: playing beeps")
                 try:
                     for b in beeps():
                         if stop.is_set(): return
@@ -374,13 +402,17 @@ class Radio(Base):
 
 
 class Api(Base):
-    """Local control. GET /state, GET /alarms, POST /alarms, DELETE /alarms/<id>, POST /say {"text"}, POST /response {…}"""
+    """Local control. GET /state, GET /alarms, POST /alarms, DELETE /alarms/<id>, POST /say {"text"}, POST /response {…}.
+    For the web page (../web): POST /page {"op", "data", "version"} and GET /logo/<radio>."""
 
     def json(self, code, d): self.reply(code, json.dumps(d, ensure_ascii=False) + "\n", "application/json")
 
     def do_GET(self):
         if self.path == "/state": return self.json(200, {"connected": self.app.current() is not None, "sensor": self.app.sensor})
         if self.path == "/alarms": return self.json(200, self.app.alarms.listing())
+        if self.path.startswith("/logo/"):
+            logo = self.app.page.logo(self.path[6:])
+            if logo: return self.reply(200, *logo)
         self.json(404, {"error": "unknown address"})
 
     def do_POST(self):
@@ -388,6 +420,7 @@ class Api(Base):
             if "json" not in (self.headers.get("Content-Type") or ""): raise ValueError("send Content-Type: application/json")   # a web page cannot do that behind your back
             d = json.loads(self.body())
             if self.path == "/alarms": return self.json(200, self.app.add_alarm(d))
+            if self.path == "/page": return self.json(200, self.app.page.handle(d))
             if self.path == "/say": d = {"speech": str(d["text"])}
             elif self.path != "/response": return self.json(404, {"error": "unknown address"})
             check(d)
