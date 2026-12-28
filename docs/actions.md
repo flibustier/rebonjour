@@ -118,11 +118,11 @@ To change the volume, remember the last level you set and send only the steps yo
 | `50330` | Humidity: `{"thermostat":{"humidity":45}}` | ✅ |
 | `111001` | Image with a text: `{"image":"http://…","speech":"…"}` | ✅ |
 | `110000` | Image, video or sound for a few seconds: `{"content":{"image":"http://…","speech":"…","timer":10}}` | 📖 |
-| `280` | Calendar: `{"events":[{"date","day","time","event_name","speech","type"}]}` | 📖 |
+| `280` | Calendar: `{"events":[{"date","day","time","event_name","speech","type"}]}`, see [below](#calendar) | ✅ |
 | `600` | Traffic: `{"traffic":{"time_text","situation"}}` | 📖 |
 | `80000` | Notification, read when you press the button: `{"notification":{"id":"1","speech":"…"}}` | 📖 |
 | `80090` | Back to the clock | 📖 |
-| `80100` | Morning routine: a `speech`, then `"routine":[…]` with other actions, one after the other | ✅ |
+| `80100` | Morning routine: a `speech`, then `"routine":[…]` with other actions, one after the other, see [below](#morning-routine) | ✅ |
 | `42000` | Easter egg: HAL, from *2001: A Space Odyssey* | ✅ |
 | `42001` | Easter egg: the monologue of Otis, from *Astérix & Obélix : Mission Cléopâtre*, almost a minute. The original cloud sent it after « C'est une bonne situation, ça, scribe ? » (reported by pichto). The sound is already in the clock | ✅ |
 | `98600` | "I did not understand" | 📖 |
@@ -141,6 +141,48 @@ Weather goes through the days and says each sentence:
 ```
 
 Icons: `sun`, `clouds_sun`, `few_clouds`, `clouds`, `shower_rain`, `rain`, `thunderstorm`, `snow`, `mist`. Without `data`, the screen stays black until the next action.
+
+## Calendar
+
+An animated screen that shows the events one by one and says each `speech`:
+
+```json
+{
+  "action": 280,
+  "events": [
+    { "date": "28", "day": "Monday", "time": "09:30", "event_name": "Dentist", "speech": "At 9:30, dentist." },
+    { "date": "28", "day": "Monday", "time": "12:15", "event_name": "Lunch", "speech": "At 12:15, lunch." }
+  ]
+}
+```
+
+All the values are plain text. Tried with three events ✅. An event with `"type": "end"` says its `speech`, then opens the microphone (📖).
+
+## Morning routine
+
+`80100` says its `speech`, then plays the actions of `routine`: the end of each sentence starts the next one, a second later. The clock paces itself, so you do not have to guess how long it speaks. The traps, all seen on a real clock:
+
+- **Any message from the server stops the routine**, even settings or an empty alarm list. Say nothing until it ends.
+- The calendar says one sentence per event, so it starts one step per event. Add empty steps after it, one less than the number of events. An unknown action such as `{"action": 1}` does nothing.
+- The weather starts **one or two** steps, depending on the length of its sentence. Put `{"speech": "."}` twice after it: when both arrive together, the app ignores the second one (it refuses a sentence that is already being said, 📖); otherwise they pass one after the other ✅.
+- A radio (`78010`) works as the last step. Nothing starts after it.
+
+```json
+{
+  "action": 80100,
+  "speech": "Good morning! It is 7:20.",
+  "routine": [
+    { "action": 400, "city": "Lyon", "data": ["…"] },
+    { "speech": "." }, { "speech": "." },
+    { "action": 280, "events": ["first event", "second event"] },
+    { "action": 1 },
+    { "speech": "Have a nice day!" },
+    { "action": 78010, "player": {} }
+  ]
+}
+```
+
+To run it after an alarm, wait for the event `STOP_ALARM`.
 
 ## Night mode
 
