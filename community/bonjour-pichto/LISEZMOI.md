@@ -28,6 +28,7 @@ cd community/bonjour-pichto
 sudo useradd --system --no-create-home reveil
 sudo mkdir /opt/reveil
 sudo cp bonjour_* /opt/reveil/
+sudo cp ../../web/index.html /opt/reveil/bonjour_web.html
 sudo cp reveil.service /etc/systemd/system/
 sudo install -d -o reveil -g reveil /var/lib/reveil
 sudo install -o reveil -g reveil -m 644 reveils.exemple.json /var/lib/reveil/reveils.json

@@ -9,17 +9,19 @@ What works today on a stock clock (firmware 20181025, app version 61):
 - the voice button, with the text sent to whatever you like (Home Assistant, a script…)
 - weather, time, temperature and other original screens
 - language, time zone, clock face and brightness
+- a web page for your phone, in French, for one or several clocks
 
 No need to open the clock, and nothing to install on it.
 
 ## Start here
 
 1. [Connect the clock to your server](docs/connect.md)
-2. [Run the server](server/README.md): one Python file, no dependencies
-3. [The protocol](docs/protocol.md), if you write your own server
-4. [Every action the clock understands](docs/actions.md), with example payloads
-5. [Quirks and bugs of the stock app](docs/quirks.md): read it before you trust it with your mornings
-6. [Community](community/README.md): servers and pages made by other owners, and how to add yours
+2. [Run the server](server/README.md): no dependencies
+3. [Open the web page](web/README.md): alarms, radios, volume, screen
+4. [The protocol](docs/protocol.md), if you write your own server
+5. [Every action the clock understands](docs/actions.md), with example payloads
+6. [Quirks and bugs of the stock app](docs/quirks.md): read it before you trust it with your mornings
+7. [Community](community/README.md): servers and pages made by other owners, and how to add yours
 
 ## Root access
 

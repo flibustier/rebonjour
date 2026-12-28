@@ -1,6 +1,12 @@
 # The server
 
-One Python file, no dependencies. It needs Python 3.9 or later, and `openssl` for its first start.
+Two Python files, no dependencies. It needs Python 3.9 or later, and `openssl` for its first start.
+
+## Files
+
+- `rebonjour.py`: the server
+- `page.py`: what the [web page](../web/README.md) can ask to it
+- `radios-fr.json`: French radios
 
 ## Install
 
@@ -33,9 +39,13 @@ Then [lead the clock to it](../docs/connect.md). `clock connected` should appear
 
 ### Radios
 
-[`radios-fr.json`](radios-fr.json) lists 19 French stations: copy the ones you want into `radios`. `url` must be a plain MP3 stream (Icecast), not an HLS address ending in `.m3u8`. `image` is optional: the clock downloads it and shows it in a circle, so a logo with text near the edges gets cropped.
+[`radios-fr.json`](radios-fr.json) lists 19 French stations: copy the ones you want into `radios`. `url` must be a live MP3 or AAC stream (Icecast), not an HLS address ending in `.m3u8`. `image` is optional: the clock downloads it and shows it in a circle, so a logo with text near the edges gets cropped.
 
 The logos belong to the stations. This list only links to the pictures they publish, or to Wikimedia Commons.
+
+### Web page
+
+In a second terminal: `python3 ../web/serve.py`, then open `http://<this machine>:8088/`. The page is in French. It can also manage [several clocks](../web/README.md#several-clocks).
 
 ## Use
 
