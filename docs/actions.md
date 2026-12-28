@@ -86,6 +86,8 @@ To change the volume, remember the last level you set and send only the steps yo
 
 `78023` and `78024` do not depend on the current level. Use them at both ends: they correct your count, because the clock does not tell the server when someone uses its volume buttons.
 
+**The app goes back to 7 out of 15 each time it starts** ✅, for example after a power cut. Nothing tells a restart from a new Wi-Fi connection, so consider the level unknown after each `REGISTER:`.
+
 ## Settings
 
 ```json
@@ -182,7 +184,7 @@ All the values are plain text. Tried with three events ✅. An event with `"type
 }
 ```
 
-To run it after an alarm, wait for the event `STOP_ALARM`.
+To run it after an alarm, wait for the event `STOP_ALARM` ✅. [`server/`](../server/README.md#after-an-alarm) does it for you, and [`home-assistant/`](../home-assistant/) writes the routine.
 
 ## Night mode
 
@@ -217,6 +219,11 @@ The screen always says "OK BONJOUR", but another phrase works: my clock answers 
 | `40100` to `40220` | Philips Hue and Holi SleepCompanion lights | 📖 |
 | `50100`, `50200`, `50310` to `50321` | Nest alerts, cameras and thermostats | 📖 |
 | `99200` | Look for an update | 📖 |
+| `50320` | Set a temperature, like `50310` | 📖 |
+| `64100` | Stop everything, like `102` | 📖 |
+| `80080` | Show the notification sent with `80000` | 📖 |
+| `99999` | The red "talking" screen, without a word | 📖 |
+| `666` | A demo made for the TV channel TF1 | 📖 |
 | `116666` | Restart the clock | 📖 |
 
 ## Do not send these

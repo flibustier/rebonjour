@@ -91,6 +91,9 @@ try:
     change(lambda c: c["volume"].update(alarme=5)); wait(lambda: len(a.got) == 6); assert a.actions() == [78024] + [78020] * 5            # the level was unknown
     change(lambda c: c["volume"].update(radio=4)); wait(lambda: a.got); time.sleep(.5); assert a.actions() == [78021]
     change(lambda c: c["volume"].update(alarme=7)); wait(lambda: a.got); time.sleep(.5); assert a.actions() == [78023] and page("etat")[1]["config"]["volume"]["annonce"] == 7
+    # the clock leaves and comes back: nothing is sent by itself, and the next change starts from a known level
+    a.got.clear(); a.connect(); time.sleep(1); assert not {78020, 78021, 78023, 78024} & set(a.actions()), a.actions()
+    change(lambda c: c["volume"].update(alarme=2)); wait(lambda: len(a.got) == 3); assert a.actions() == [78024, 78020, 78020]
     c, s = change(lambda c: (c["affichage"].update(cadran=2, jour=40), c.update(rappel_minutes=9))); wait(lambda: a.got); assert (a.got[0]["action"], a.got[0]["clock"], a.got[0]["luminosity"]) == (79001, 2, 40)
     a.got.clear(); a.say("INTERNAL:", {"ACTION": "SNOOZE", "INTERNAL": {}}); wait(lambda: a.got); assert 530 < a.got[0]["alarms"][0]["timestamp"] - time.time() <= 540
     s = page("etat")[1]; assert any(r["nom"] is None for r in s["sonneries"]) and len(s["config"]["reveils"]) == 2                            # the snooze is not an alarm

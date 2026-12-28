@@ -26,6 +26,10 @@ The best protection is a radio address that always answers. The server in this r
 
 **Snoozing while a radio is still loading** (3 to 4 s) does not stop it: the radio starts after the snooze. The server here cuts the stream.
 
+## The radio right after a start
+
+When the app has just restarted, a radio may not play: its player is not ready yet, and the app only writes an error in its log. I saw it after killing the app, and once in the first minutes after a restart of the clock. A few minutes later, it worked.
+
 ## The wake word can disappear
 
 If the app fails to open the voice print, it deletes it, and only the button works after that. It happened to me once, when the server asked for a new listening while the clock was reloading its wake word. Send action `79010` to record the voice again.

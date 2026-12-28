@@ -20,8 +20,8 @@ class Page:
     def __init__(self, app):
         self.app, self.lock, self.turn, self.own = app, threading.RLock(), threading.Lock(), False
         self.path, self.logos, self.voice = os.path.join(app.conf["data"], "page.json"), {}, {"texte": "", "reponse": ""}
-        # volume: None = never chosen here. sent: level the clock should be at, None = unknown
-        self.d = {"volume": None, "sent": None, "snooze": None, "settings": {}, "radios": {}, "wake_word": None}
+        # volume: None = never chosen here. sent: level the clock should be at, None = unknown. due: changed while the clock was away
+        self.d = {"volume": None, "sent": None, "due": False, "snooze": None, "settings": {}, "radios": {}, "wake_word": None}
         if os.path.exists(self.path):
             with open(self.path) as f: self.d.update(json.load(f))
         self.apply()
@@ -45,14 +45,14 @@ class Page:
         with self.lock:
             if action in (78023, 78024): self.d["sent"] = 7 if action == 78023 else 0
             elif self.d["sent"] is not None: self.d["sent"] = min(7, max(0, self.d["sent"] + VOLUME[action]))
-            if not self.own: self.d["volume"] = self.d["sent"]
+            if not self.own and self.d["volume"] is not None: self.d["volume"] = min(7, max(0, self.d["volume"] + VOLUME[action]))
             self.save()
 
     def set_volume(self):
         """Only the steps that are needed: each command is shown on the screen, and makes a radio reconnect."""
         with self.turn:
             want, sent = self.d["volume"], self.d["sent"]
-            if want is None or want == sent: return
+            if want is None or want == sent: self.d["due"] = False; return
             if want in (0, 7): steps = [78023 if want else 78024]
             elif sent is None: steps = [78024] + [78020] * want
             else: steps = [78020 if want > sent else 78021] * abs(want - sent)
@@ -61,9 +61,16 @@ class Page:
                 for a in steps:
                     if not self.app.respond({"action": a}): return          # catch_up() finishes when the clock comes back
                     time.sleep(0.3)
+                self.d["due"] = False; self.save()
             finally: self.own = False
 
     def catch_up(self): threading.Thread(target=self.set_volume, daemon=True).start()
+
+    def connected(self):
+        """The app goes back to 7 out of 15 when it restarts, and a restart looks like any other connection: the level is now unknown.
+        Do not send it again by itself: it may have been lowered with the buttons. The next change starts from a level we know."""
+        with self.lock: self.d["sent"] = None; self.save()
+        if self.d["due"]: self.catch_up()
 
     def heard_wake_word(self):
         if not self.d["wake_word"]:
@@ -165,7 +172,7 @@ class Page:
             if snooze != now["rappel_minutes"]: self.d["snooze"] = snooze
             changed = (screen["cadran"], screen["jour"]) != (now["affichage"]["cadran"], now["affichage"]["jour"])
             if changed: self.d["settings"] = {"clock": screen["cadran"], "luminosity": screen["jour"]}
-            if volume is not None: self.d["volume"] = volume
+            if volume is not None: self.d.update(volume=volume, due=True)
             self.apply(); self.save()
         if changed: self.app.respond({"action": 79001, **self.app.conf["settings"]})
         if volume is not None: self.catch_up()

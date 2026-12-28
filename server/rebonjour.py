@@ -24,6 +24,7 @@ DEFAULTS = {
     "snooze_minutes": 5,
     "radios": {},                       # {"fip": {"name": "FIP", "url": "https://…mp3", "image": "https://…jpg"}}
     "ask_url": "",                      # what you say is POSTed there; the JSON reply goes back to the clock
+    "routine_url": "",                  # called when an alarm is stopped; the JSON reply goes to the clock, for example a morning routine
 }
 # 99300 erases the Wi-Fi settings and the voice print; 99301/99302 erase the Wi-Fi settings too; 79020 opens the setup network.
 FORBIDDEN = {99300, 99301, 99302, 79020}
@@ -164,6 +165,7 @@ class Bonjour:
         self.asked = {}                                     # radio -> stop signal of its last request
         self.playing = {"radio": None, "stream": None, "at": 0}     # at: last time the clock took some sound
         self.known = set()                                  # ids of the rings the clock has received
+        self.quiet_until = 0                                # a routine is playing: any message would stop it
         os.makedirs(conf["data"], exist_ok=True)
         self.alarms = Alarms(os.path.join(conf["data"], "alarms.json"), self.radio_json)
         self.page = Page(self)
@@ -193,9 +195,16 @@ class Bonjour:
         self.playing.update(radio=None, stream=None)
         for stop in list(self.asked.values()): stop.set()
 
+    def fill(self, d):
+        """{"action": 78010, "radio": "fip"} is enough: the address and the picture are added here, also inside a routine."""
+        if d.get("action") == 78010 and "player" not in d: return {"action": 78010, "player": self.radio_json(d.get("radio"))}
+        if isinstance(d.get("routine"), list): return {**d, "routine": [self.fill(x) if isinstance(x, dict) else x for x in d["routine"]]}
+        return d
+
     def tell(self, s, d):
-        s.respond(d)
-        if not isinstance(d, dict): return
+        if not isinstance(d, dict): return s.respond(d)
+        d = self.fill(d); s.respond(d)
+        self.quiet_until = time.time() + routine_length(d) if d.get("action") == 80100 else 0
         a, ids = d.get("action"), {r.get("id") for r in d.get("alarms") or []}
         if a == 100: self.known = ids
         elif a in (99, 101, 120): self.known |= ids
@@ -226,7 +235,7 @@ class Bonjour:
             log("clock connected"); time.sleep(1)
             s.respond({"action": 79001, **self.conf["settings"]})
             self.dirty = s.registered = True                # the keeper then sends the alarms
-            self.page.catch_up()
+            self.page.connected()
         elif name == "ASR:":
             self.tell(s, self.answer(str(arg.get("ASR") or "")))
         elif name == "INTERNAL:":
@@ -234,6 +243,7 @@ class Bonjour:
             if a in ("SNOOZE", "STOP_ALARM"):               # a radio still loading would start after the snooze and play on: cut it here
                 self.cut_radio()
             if str(a).startswith("TRIGGER_WORD_DETECT") and "BUTTON" not in a: self.page.heard_wake_word()
+            if a == "STOP_ALARM" and self.conf["routine_url"]: self.routine(s)
             if a == "SNOOZE": self.tell(s, self.snooze())      # it keeps ringing until we answer
             elif a == "SENSOR": self.sensor = self.read_sensor(p)
             elif a != "BIOMETRY": log("clock:", a)
@@ -273,6 +283,17 @@ class Bonjour:
             log("ask_url failed:", repr(e))
             return {"speech": "Désolé, je n'ai pas pu répondre." if self.conf["settings"].get("language", "").startswith("fr") else "Sorry, I could not answer."}
 
+    def routine(self, s):
+        """After an alarm. If something fails, say nothing: the alarm did its job."""
+        time.sleep(2)                                       # let the clock come back to its face
+        try:
+            r = urllib.request.Request(self.conf["routine_url"], b'{"event":"alarm_stopped"}', {"Content-Type": "application/json"})
+            with urllib.request.urlopen(r, timeout=20) as f: d = json.load(f)
+            if not d: return
+            check(d)
+            if self.current() is s: self.tell(s, d)
+        except Exception as e: log("routine_url failed:", repr(e))
+
     # -- keep the clock's copy of the alarms up to date
     def keeper(self):
         last_sync = time.time()
@@ -280,6 +301,7 @@ class Bonjour:
             time.sleep(1)
             try:
                 now = time.time()
+                if now < self.quiet_until: continue
                 due = [t for t in self.last_rings if t <= now]
                 if due: self.last_rings = [t for t in self.last_rings if t > now]; self.alarms.rang(due[-1])
                 self.alarms.tidy()
@@ -294,8 +316,16 @@ class Bonjour:
             except Exception as e: log("keeper:", repr(e))
 
 
+def routine_length(d):
+    """Seconds, more or less: the clock does not say when it has finished."""
+    steps = [d, *(x for x in d.get("routine") or [] if isinstance(x, dict))]
+    said = [str(x.get("speech") or "") for e in steps for x in [e, *(y for k in ("data", "events") for y in e.get(k) or [] if isinstance(y, dict))]]
+    return 4 + sum(2.5 + len(t) / 12 for t in said if t)
+
+
 def check(d):
     if not isinstance(d, dict): raise ValueError("a JSON object is expected")
+    for x in d.get("routine") or []: check(x)
     if d.get("action") in FORBIDDEN: raise ValueError("this action erases the clock's settings: refused")
 
 
@@ -366,6 +396,7 @@ class Radio(Base):
             picture = self.app.page.picture(m[1], "screen")
             return self.reply(200, picture, "image/jpeg") if picture else self.reply(404, "")
         if m[2] == "txt":                                   # the clock always reads this first, except when it retries a stream by itself
+            self.app.quiet_until = 0                        # the radio is the last step of a routine
             self.app.asked[m[1]] = threading.Event(); self.app.playing.update(radio=m[1], stream=None, at=time.time())
             return self.reply(200, f"{self.app.conf['public_url']}/radio/{m[1]}.mp3\n")
         stop = self.app.asked.setdefault(m[1], threading.Event())
