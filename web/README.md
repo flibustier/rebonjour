@@ -34,7 +34,7 @@ The clocks always connect to port 443. For the second one, redirect its port to 
 sudo iptables -t nat -A PREROUTING -s <address of the clock> -p tcp --dport 443 -j REDIRECT --to-port 8443
 ```
 
-📖 This redirection is not tried with this server: at home I use a reverse proxy that sorts the clocks by address.
+Tried with one clock ✅. Two clocks at the same time are not tried yet.
 
 If you open the page with a full name, such as `clock.example.org`, add it to `hosts`.
 

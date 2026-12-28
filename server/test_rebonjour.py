@@ -1,5 +1,6 @@
 """Plays the clock against the server: python3 test_rebonjour.py"""
-import json, os, socket, ssl, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import json, os, socket, ssl, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 here = os.path.dirname(os.path.abspath(__file__))
 def free():
     with socket.socket() as s: s.bind(("127.0.0.1", 0)); return s.getsockname()[1]
@@ -7,6 +8,12 @@ P, R, L = free(), free(), free()                            # clock, radios, loc
 tmp = tempfile.mkdtemp(); conf = os.path.join(tmp, "config.json")
 json.dump({"clocks": ["TEST"], "https_port": P, "http_port": R, "public_url": f"http://127.0.0.1:{R}", "api": f"127.0.0.1:{L}",
            "data": os.path.join(tmp, "data"), "settings": {"language": "fr_FR"}, "radios": {"fip": {"name": "FIP", "url": "http://127.0.0.1:1/none"}}}, open(conf, "w"))
+class Routine(BaseHTTPRequestHandler):           # plays the part of routine_url
+    def log_message(self, *a): pass
+    def do_POST(self):
+        routine["asked"].append(json.loads(self.rfile.read(int(self.headers["Content-Length"])))); self.send_response(200); self.end_headers(); self.wfile.write(routine["reply"])
+routine = {"asked": [], "reply": b"{}"}; brain = HTTPServer(("127.0.0.1", 0), Routine); threading.Thread(target=brain.serve_forever, daemon=True).start()
+c = json.load(open(conf)); c["routine_url"] = f"http://127.0.0.1:{brain.server_port}/"; json.dump(c, open(conf, "w"))
 server = subprocess.Popen([sys.executable, os.path.join(here, "rebonjour.py"), conf], stdout=subprocess.DEVNULL)
 ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
 
@@ -79,6 +86,13 @@ try:
     with urllib.request.urlopen(f"http://127.0.0.1:{R}/radio/fip.mp3", timeout=9) as f:                   # « stop everything » ends the stream too
         assert f.read(1000); assert api("/response", {"action": 102})[0] == 200; end = time.time() + 5
         while f.read(1 << 20): assert time.time() < end, "the stream must end after 102"
+    # an alarm is stopped: the reply of routine_url goes to the clock, which is then left alone
+    responses(sid, 3); routine["asked"].clear()                                                           # the alarm stopped above asked for one too
+    for body in (b'{"action":80100,"speech":"Hello","routine":[{"speech":"Bye"},{"action":78010,"radio":"fip"}]}', b'{}', b'{"action":80100,"routine":[{"action":99300}]}', b'oops'):
+        routine["reply"] = body; emit(sid, "INTERNAL:", {"ACTION": "STOP_ALARM", "INTERNAL": {}}); r = [d for n, d in responses(sid, 3)]
+        if b"fip" in body: assert r[0]["action"] == 80100 and r[0]["routine"][1]["player"]["uri"].endswith("/radio/fip.txt") and len(r) == 1, r
+        else: assert r == [], (body, r)
+    assert routine["asked"] == [{"event": "alarm_stopped"}] * 4
     french = json.load(open(os.path.join(here, "radios-fr.json")))["radios"]
     assert all(set(r) == {"name", "url", "image"} and r["url"].startswith("https://") and r["image"].startswith("https://") and k.isalnum() for k, r in french.items())
     assert len(api("/alarms")[1]) == 2                                                                     # the single ring and the snooze

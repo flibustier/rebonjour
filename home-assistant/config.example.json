@@ -1,0 +1,11 @@
+{
+  "url": "http://127.0.0.1:8123",
+  "token": "",
+  "language": "fr",
+  "agents": [""],
+  "name": "",
+  "weather": "weather.home",
+  "place": "Paris",
+  "calendars": ["calendar.family"],
+  "radio": "fip"
+}

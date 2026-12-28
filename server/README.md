@@ -80,10 +80,18 @@ A radio alarm needs the server. See [quirks](../docs/quirks.md#alarms).
 
 Set `ask_url`: what you say to the clock is sent there as `{"text": "…"}`, and the JSON you return goes to the clock. It can be a simple answer, `{"speech": "…"}`, or any [action](../docs/actions.md). Without `ask_url`, the clock repeats what it understood.
 
+## After an alarm
+
+Set `routine_url`: when someone stops an alarm, it receives `{"event": "alarm_stopped"}`, and the JSON you return goes to the clock. An empty object `{}` means nothing to do. It is made for the [morning routine](../docs/actions.md#morning-routine) of the clock, and the server then stays quiet until the routine ends.
+
+For a radio, `{"action": 78010, "radio": "fip"}` is enough, also inside a routine: the server adds its address and picture.
+
+[`home-assistant/`](../home-assistant/) answers both `ask_url` and `routine_url`.
+
 ## Tests
 
 ```bash
 python3 test_rebonjour.py
 ```
 
-It plays the role of a clock. The server has also been tried on a real one: connection, settings, repeated alarms, snooze, stop, radio, and a radio that does not answer.
+It plays the role of a clock. The server has also been tried on a real one: connection, settings, repeated alarms, snooze, stop, radio, a radio that does not answer, the web page and the morning routine.
