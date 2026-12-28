@@ -13,7 +13,7 @@ Every reply to the clock is a `response` event (see [the protocol](protocol.md))
 | `101` | Add alarms silently, 10 s later | ✅ |
 | `102` | Stop everything: ringing, radio, speech | ✅ |
 | `103`, `104` | Cancel the listed alarms. **An empty list cancels everything** | ✅ 103, 📖 104 |
-| `110` | Leave night mode | 📖 |
+| `110` | Leave night mode | ✅ |
 | `111` | Add music to an existing alarm | 📖 |
 | `112` | Leave night mode and cancel the listed alarms | 📖 |
 | `120` | Answer to `SNOOZE`: stop ringing, ring again at the given time | ✅ |
@@ -70,15 +70,21 @@ Every reply to the clock is a `response` event (see [the protocol](protocol.md))
 
 **Playing a file**, not only a radio, works with `78010` too (reported by pichto): send the MP3 at playing speed, keep the connection open at the end, then send `102`.
 
+**After `102`, the clock keeps the connection to the stream open** for minutes without playing it (200 s seen). Close it yourself: otherwise you relay a radio to nobody, and you cannot tell that it stopped.
+
+Pictures: `imageUrl` accepts HTTPS, redirections and transparent PNG files ✅.
+
 ## Volume
 
 | Action | Effect | |
 |---|---|---|
-| `78020` / `78021` | Up / down by 2 (out of 15) | ✅ 78020, 📖 78021 |
+| `78020` / `78021` | Up / down by 2 (out of 15) | ✅ |
 | `78023` / `78024` | Maximum / minimum | 📖 78023, ✅ 78024 |
 | `78022` | Set a percentage. **Broken**: it multiplies by 15 instead of taking a share of 15 | 📖 |
 
-To set a volume: send `78024` (goes to 1), then `78020` as many times as needed.
+To change the volume, remember the last level you set and send only the steps you need, up or down. Each command shows the volume on the screen, and makes a playing radio reconnect. Going back to `78024` and climbing up again works, but you see and hear every step.
+
+`78023` and `78024` do not depend on the current level. Use them at both ends: they correct your count, because the clock does not tell the server when someone uses its volume buttons.
 
 ## Settings
 
@@ -139,6 +145,16 @@ Icons: `sun`, `clouds_sun`, `few_clouds`, `clouds`, `shower_rain`, `rain`, `thun
 ## Night mode
 
 `79030` ✅ turns the screen, the sound and **the Wi-Fi** off. The Wi-Fi comes back 30 minutes before the next alarm (📖), or after a long press. Without an alarm, it stays off until you press.
+
+**To keep the Wi-Fi on:** the app only turns it off when the next alarm is more than 30 minutes away. Tried once, for about 20 seconds ✅:
+
+1. Send `99` with a dummy alarm in 25 minutes.
+2. 2 seconds later, send `79030`.
+3. About 15 seconds later, send `103` with the same alarm.
+
+None of them may contain `speech`: a `103` with `speech` brought the normal face back, still dark. Meanwhile the sound is off and the wake word does not work. `110` brings everything back ✅.
+
+Not tried: a whole night, and an alarm ringing in this state. Test it during the day before you rely on it.
 
 ## Voice print
 

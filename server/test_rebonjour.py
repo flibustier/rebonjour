@@ -76,6 +76,11 @@ try:
         emit(sid, "INTERNAL:", {"ACTION": "STOP_ALARM", "INTERNAL": {}}); end = time.time() + 5
         while f.read(1 << 20): assert time.time() < end, "the stream must end"
     assert http(f"http://127.0.0.1:{R}/radio/fip.mp3")[0] == 404 and http(f"http://127.0.0.1:{R}/radio/fip.txt")[0] == 200   # a retry stays silent
+    with urllib.request.urlopen(f"http://127.0.0.1:{R}/radio/fip.mp3", timeout=9) as f:                   # « stop everything » ends the stream too
+        assert f.read(1000); assert api("/response", {"action": 102})[0] == 200; end = time.time() + 5
+        while f.read(1 << 20): assert time.time() < end, "the stream must end after 102"
+    french = json.load(open(os.path.join(here, "radios-fr.json")))["radios"]
+    assert all(set(r) == {"name", "url", "image"} and r["url"].startswith("https://") and r["image"].startswith("https://") and k.isalnum() for k, r in french.items())
     assert len(api("/alarms")[1]) == 2                                                                     # the single ring and the snooze
     print("all good")
 finally:

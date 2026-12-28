@@ -31,6 +31,12 @@ sudo iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-port 8443
 
 Then [lead the clock to it](../docs/connect.md). `clock connected` should appear.
 
+### Radios
+
+[`radios-fr.json`](radios-fr.json) lists 19 French stations: copy the ones you want into `radios`. `url` must be a plain MP3 stream (Icecast), not an HLS address ending in `.m3u8`. `image` is optional: the clock downloads it and shows it in a circle, so a logo with text near the edges gets cropped.
+
+The logos belong to the stations. This list only links to the pictures they publish, or to Wikimedia Commons.
+
 ## Use
 
 The local API answers on `127.0.0.1:8099`. It has no password, so it only listens on the machine itself.

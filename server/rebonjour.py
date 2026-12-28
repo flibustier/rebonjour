@@ -180,9 +180,17 @@ class Bonjour:
         alive = [s for s in self.sessions.values() if s.registered and time.time() - s.seen < 30]
         return alive[-1] if alive else None
 
+    def cut_radio(self):
+        """Ends the relayed streams. The clock keeps the connection open for minutes after it stops playing."""
+        for stop in list(self.asked.values()): stop.set()
+
+    def tell(self, s, d):
+        s.respond(d)
+        if isinstance(d, dict) and d.get("action") == 102: self.cut_radio()
+
     def respond(self, d):
         s = self.current()
-        if s: s.respond(d)
+        if s: self.tell(s, d)
         return s is not None
 
     # -- packets from the clock
@@ -204,11 +212,11 @@ class Bonjour:
             s.respond({"action": 79001, **self.conf["settings"]})
             self.dirty = s.registered = True                # the keeper then sends the alarms
         elif name == "ASR:":
-            s.respond(self.answer(str(arg.get("ASR") or "")))
+            self.tell(s, self.answer(str(arg.get("ASR") or "")))
         elif name == "INTERNAL:":
             a, p = arg.get("ACTION"), arg.get("INTERNAL") or {}
             if a in ("SNOOZE", "STOP_ALARM"):               # a radio still loading would start after the snooze and play on: cut it here
-                for stop in list(self.asked.values()): stop.set()
+                self.cut_radio()
             if a == "SNOOZE": s.respond(self.snooze())      # it keeps ringing until we answer
             elif a == "SENSOR": self.sensor = self.read_sensor(p)
             elif a != "BIOMETRY": log("clock:", a)
