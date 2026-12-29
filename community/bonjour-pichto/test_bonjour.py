@@ -329,6 +329,17 @@ class Maison(unittest.TestCase):
         relue.executer_minuteries(time.time() + 121 * 60)
         self.assertEqual((self.etat("climate.b"), relue.minuteries), ("off", []))
 
+    def test_arret_programme_sans_cle_d_ia(self):
+        """Seul le jeton de Home Assistant est necessaire pour executer ce qui est deja programme."""
+        self.demander("actions", {"appareil": "chauffage", "action": "regler", "valeur": 21})
+        bonjour_maison.ecrire("maison_cles.json", {"home_assistant": "j"})
+        reglages = bonjour_maison.lire("maison.json", {})
+        bonjour_maison.ecrire("maison.json", {**reglages, "modele": ""})
+        relue = bonjour_maison.Maison(lambda *a: None)
+        self.assertFalse(relue.prete())
+        relue.executer_minuteries(time.time() + 121 * 60)
+        self.assertEqual((self.etat("climate.b"), relue.minuteries), ("off", []))
+
     def test_chauffage_maintenu(self):
         """Sans `arret_minutes`, le thermostat garde la temperature jusqu'a nouvel ordre."""
         del self.maison.appareils["chauffage"]["arret_minutes"]
