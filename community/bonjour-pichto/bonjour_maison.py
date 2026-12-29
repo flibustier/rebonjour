@@ -364,7 +364,7 @@ class Maison:
             retard = maintenant - m["instant"]
             sur = False
             if appareil and not (m["action"] != "eteindre" and retard > 600):
-                if not self.prete():
+                if not self.jeton:  # la cle d'IA ne sert pas ici : un arret prevu doit se faire sans elle
                     continue
                 try:
                     if m["action"] == "eteindre":
