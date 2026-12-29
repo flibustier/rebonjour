@@ -3,6 +3,11 @@ reveils.json
 envoyees.json
 decisions.json
 agenda.json
+maison.json
+maison_*.json
+voiture_cle.json
+vacances.ics
+vacances.json
 *.mp3
 *.txt
 logos/

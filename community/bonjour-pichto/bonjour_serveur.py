@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 NAME = "bonjour-main.bonjour.ws"
 LOCK = threading.Lock()
 SESSIONS = {}
+SESSIONS_MAX = 5  # le reveil n'en a qu'une ; une coupure peut en laisser d'anciennes
 JOURNAL = ""
 PING_INTERVAL, PING_TIMEOUT = 25, 60
 HIDDEN = {"wifi-pw", "token"}
@@ -108,6 +109,12 @@ class Session:
             log(f"<<< PAQUET {packet[:3000]}")
 
 
+def ouvrir(session):
+    SESSIONS[session.sid] = session
+    for ancienne in list(SESSIONS)[:-SESSIONS_MAX]:
+        SESSIONS.pop(ancienne, None)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 120
@@ -143,7 +150,7 @@ class Handler(BaseHTTPRequestHandler):
         sid = query.get("sid")
         if sid is None:
             session = Session()
-            SESSIONS[session.sid] = session
+            ouvrir(session)
             shown = "\n".join(
                 f"  {k}: {montrer(k, v)}" for k, v in self.headers.items())
             log(f"NOUVELLE SESSION {session.sid}\n{shown}")

@@ -11,6 +11,8 @@ import datetime as dt
 import os
 import re
 
+import bonjour_vacances
+
 DEFAUT = {"cadran": 1, "jour": 100, "auto": True, "cadran_nuit": 2, "nuit": 20,
           "debut": "22:00", "fin": "07:00", "fin_weekend": "08:00"}
 AVANT_SONNERIE = 20  # secondes : l'affichage de jour est en place quand l'alarme sonne
@@ -40,12 +42,12 @@ def fuseau():
 
 def periode(choix, instant, sonneries=()):
     """(debut, fin) de la nuit en cours, ou de la derniere. La nuit finit juste avant la premiere
-    sonnerie de la matinee ; sans alarme, a l'heure choisie pour la semaine ou le week-end."""
+    sonnerie de la matinee ; sans alarme, a l'heure choisie pour la semaine, ou pour le week-end et les vacances."""
     def moment(jour, heure):
         return dt.datetime.combine(jour, dt.time.fromisoformat(heure)).timestamp()
 
     def heure_de_fin(jour):
-        return choix["fin_weekend" if jour.weekday() >= 5 else "fin"]
+        return choix["fin_weekend" if jour.weekday() >= 5 or bonjour_vacances.conge(jour) else "fin"]
     soir = dt.date.fromtimestamp(instant)
     if moment(soir, choix["debut"]) > instant:
         soir -= dt.timedelta(days=1)

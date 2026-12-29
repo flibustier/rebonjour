@@ -12,16 +12,19 @@ Il s'appuie sur le protocole documenté par [rebonjour](../../README.md). Commen
 
 - **Alarmes :** répétées ou pour une seule date, huit sonneries, report, « ne pas sonner cette fois ».
 - **Selon la météo :** s'il pleut, neige ou gèle, sonner plus tôt, plus tard ou pas du tout.
-- **Le matin :** l'heure, la météo et les rendez-vous lus à voix haute, la météo à l'écran, le journal horaire de la RTS, puis la radio.
+- **Trajet :** une alarme peut suivre un trajet en transports publics en Suisse, avec changements, ou en voiture. Premier train supprimé : l'alarme se déplace selon le trajet suivant. Route chargée : elle sonne plus tôt, de 45 minutes au plus. Les retards arrivent sur le téléphone.
+- **Vacances scolaires :** une alarme répétée peut se taire pendant les vacances. Calendriers officiels : canton de Vaud, France zones A, B et C.
+- **Le matin :** l'heure, la météo et les rendez-vous lus à voix haute, la météo à l'écran, le journal horaire de la RTS, puis la radio. Les « matins silencieux » que vous choisissez, le réveil sonne et ne dit rien de plus.
 - **Commandes vocales :** alarmes, météo, agenda, radio et volume. La phrase est analysée sur votre machine ; la reconnaissance de la voix est faite par le réveil.
+- **La maison à la voix (facultatif) :** chauffages, déshumidificateurs et prises de Home Assistant. Les ordres simples sont compris sur votre machine, les autres passent par une API d'IA qui ne peut que choisir dans votre liste d'appareils.
 - **Radio :** dix stations suisses et françaises, relayées par le serveur.
-- **Réglages du réveil :** volumes de l'alarme, de la voix et de la radio, cadran et luminosité de jour, mode nuit automatique (autre cadran, écran estompé, retour à l'affichage de jour juste avant l'alarme), mot clé personnalisé.
+- **Réglages du réveil :** volumes de l'alarme, de la voix et de la radio (celui de l'alarme est remis 2 minutes avant chaque sonnerie, au cas où quelqu'un aurait touché aux boutons), cadran et luminosité de jour, mode nuit automatique (autre cadran, écran estompé, retour à l'affichage de jour juste avant l'alarme), mot clé personnalisé.
 
 Le réveil reçoit à l'avance les alarmes des 7 prochains jours. Il sonne même si le serveur est arrêté.
 
 ## Installer
 
-Il faut Python 3.9 ou plus récent et `openssl`, sur une machine Linux toujours allumée. Il n'y a pas d'autre dépendance.
+Il faut Python 3.9 ou plus récent et `openssl`, sur une machine Linux toujours allumée. Il n'y a pas d'autre dépendance, sauf pour les ordres à la maison.
 
 ```bash
 cd community/bonjour-pichto
@@ -43,12 +46,32 @@ Ensuite :
 
 Le serveur utilise le fuseau horaire de la machine où il tourne.
 
+## Options
+
+Tout fonctionne sans elles.
+
+- **Vacances scolaires :** choisissez votre calendrier sur la page, dans « Réglages ». Il est vérifié chaque semaine. Les calendriers français contiennent les vacances scolaires, pas tous les jours fériés.
+- **Trajet en voiture :** demande une clé Google Maps avec Routes API. Sans elle, l'alarme sonne à l'heure normale. `sudo python3 /opt/reveil/bonjour_voiture.py --cle`. Indiquez le code postal ou le pays dans les adresses : beaucoup de communes portent le même nom. Dans le doute, Google préfère la France si vous avez choisi un calendrier de vacances français, sinon la Suisse.
+- **Alertes sur le téléphone :** demandent Home Assistant et son application. Copiez `maison.exemple.json` vers `/var/lib/reveil/maison.json`, puis saisissez un jeton d'accès : `sudo python3 /opt/reveil/bonjour_maison.py --cles`. Laissez la clé d'IA vide si vous ne voulez que les alertes. Redémarrez ensuite le service : `sudo systemctl restart reveil`.
+- **La maison à la voix :** décrivez aussi vos appareils dans `maison.json`, indiquez le nom du modèle d'IA dans `modele`, puis installez la bibliothèque pour le service et saisissez la clé de l'API d'IA :
+
+```bash
+sudo python3 -m venv /opt/reveil/venv
+sudo /opt/reveil/venv/bin/pip install anthropic
+sudo /opt/reveil/venv/bin/python /opt/reveil/bonjour_maison.py --cles
+sudo sed -i 's|/usr/bin/python3|/opt/reveil/venv/bin/python|' /etc/systemd/system/reveil.service
+sudo systemctl daemon-reload && sudo systemctl restart reveil
+```
+
+`min`, `max` et `arret_minutes` (éteint un chauffage après un moment) sont vérifiés par le serveur, quelle que soit la réponse de l'IA.
+
 ## Vie privée et sécurité
 
 - **La page n'a pas de mot de passe.** Toute personne sur votre réseau peut changer les alarmes. N'ouvrez jamais le port 8080 sur Internet.
 - Le journal contient le numéro de série du réveil, le nom de votre Wi-Fi et les phrases que vous dites. Retirez-les avant de le partager.
 - Les liens d'agenda sont secrets. Ils restent dans `agenda.json`, lisible par le service seul.
-- Le serveur contacte Open-Meteo (météo et communes), l'hébergeur de votre agenda, le podcast de la RTS et la radio choisie.
+- Le serveur contacte Open-Meteo (météo et communes), l'hébergeur de votre agenda, le podcast de la RTS et la radio choisie. Si vous les utilisez : search.ch ou Google Maps (départ, arrivée et heure du trajet), et le site du calendrier des vacances.
+- Avec les ordres à la maison, une phrase qui nomme un appareil ou qui n'est pas comprise est envoyée à l'API d'IA, avec la liste et l'état de vos appareils.
 
 ## Fichiers facultatifs
 
@@ -67,12 +90,14 @@ Sur un vrai réveil, firmware `20181025`, avec le serveur sur un Raspberry Pi 5 
 - alarmes, report, arrêt, et alarmes qui sonnent serveur arrêté, même après avoir débranché le réveil
 - annonce parlée avec météo et agenda, météo à l'écran, radio, journal horaire
 - commandes vocales, avec le bouton et avec un mot clé personnalisé
-- volumes, deux cadrans, luminosité
+- volumes, deux cadrans, luminosité, passage au mode nuit le soir et retour
+- ordres à la maison pour un chauffage et une prise, et une alerte d'essai sur le téléphone
 
 Seulement avec un réveil simulé pour l'instant :
 
 - alarmes déplacées ou annulées selon la météo
-- passage automatique au mode nuit et retour
+- alarmes déplacées par un train supprimé ou une route chargée, et alertes de retard. L'horaire, les durées de trajet et les quatre calendriers de vacances ont été lus pour de vrai
+- volume remis avant une alarme
 
 Pas encore connu : la tenue sur plusieurs semaines.
 

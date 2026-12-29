@@ -24,12 +24,12 @@ button:disabled{cursor:not-allowed;opacity:.45}
 :focus-visible{outline:3px solid var(--encre);outline-offset:2px}main>section:focus-visible{outline:none}
 /* entete */
 .tete{height:var(--haut);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px;background:var(--carte);border-bottom:1px solid var(--trait)}
-.marque{font-size:1rem;font-weight:500;letter-spacing:.28em}.marque span{color:var(--re)}
+.marque{line-height:0}.re{fill:var(--re)}
 .reveils{display:flex;gap:2px;padding:3px;border-radius:14px;background:var(--fond);overflow-x:auto}.reveils label{position:relative;cursor:pointer}.reveils input{position:absolute;opacity:0;inset:0}
 .reveils span{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:11px;font-size:.875rem;white-space:nowrap;color:var(--doux)}
 .reveils i{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}.reveils .absent i{background:none;box-shadow:inset 0 0 0 2px var(--alerte)}
 .reveils input:checked+span{background:var(--carte);color:var(--texte);font-weight:600;box-shadow:0 1px 3px #0003}.reveils input:focus-visible+span{outline:3px solid var(--encre);outline-offset:-3px}
-@media(max-width:480px){.tete{padding:0 12px 0 16px}.marque{letter-spacing:.14em}.reveils span{padding:0 11px}}
+@media(max-width:480px){.tete{padding:0 12px 0 16px}.marque svg{height:15px;width:auto}.reveils span{padding:0 11px}}
 .lien{display:flex;align-items:center;gap:8px;font-size:.875rem}
 .lien i{width:9px;height:9px;border-radius:50%;background:var(--doux)}.lien.oui i{background:var(--ok)}.lien.non i{background:var(--alerte)}
 .avis{background:var(--fondalerte);color:var(--alerte);padding:10px 20px;font-size:.9375rem;text-align:center}
@@ -70,7 +70,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--rouge2);margin:0}
 .inter:checked{background:var(--rouge2)}.inter:checked::after{left:23px}.inter:disabled{opacity:.45;cursor:not-allowed}
 .choix{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1.5px solid var(--trait);border-radius:12px;overflow:hidden}
 .choix label{position:relative;cursor:pointer}.choix input{position:absolute;opacity:0;inset:0}
-.choix span{display:block;padding:10px 8px;text-align:center}.choix input:checked+span{background:var(--rouge);color:#fff;font-weight:600}
+.choix label:not([hidden]){display:grid}.choix span{display:grid;place-items:center;padding:10px 8px;text-align:center}.choix input:checked+span{background:var(--rouge);color:#fff;font-weight:600}
 .choix input:focus-visible+span{outline:3px solid var(--encre);outline-offset:-5px}.choix input:checked:focus-visible+span{outline-color:#fff}
 /* liste des alarmes */
 .alarme{display:flex;align-items:center;gap:8px;padding:6px 18px 6px 6px}
@@ -148,7 +148,7 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
 <symbol id="crayon" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></symbol>
 <symbol id="rien" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/><path d="M7 17 17 7"/></symbol>
 </svg>
-<header class="tete"><h1 class="marque"><span>RE</span>BONJOUR</h1><p class="lien" id="lien"><i></i><span>Chargement…</span></p><div class="reveils" id="reveils" role="radiogroup" aria-label="Réveil" hidden></div></header>
+<header class="tete"><h1 class="marque" aria-label="REBONJOUR"><svg viewBox="0 -1 900 106" height="18" aria-hidden="true"><path class="re" d="M3.3 2H46.4Q53.7 2 61 3.5Q68.3 5 74 8.7Q79.7 12.5 83.3 18.7Q86.8 25 86.8 34.5Q86.8 43.7 82.3 50.7Q77.8 57.6 69.3 61.5L94.7 102H56L36.8 66.3H35.8V102H3.3ZM35.5 44.2H42.2Q43.9 44.2 45.9 43.9Q48 43.7 49.7 42.7Q51.5 41.8 52.7 40.2Q53.9 38.6 53.9 35.9Q53.9 33.2 52.9 31.7Q51.9 30.1 50.4 29.3Q48.8 28.6 47 28.3Q45.1 28.1 43.6 28.1H35.5ZM101.2 2H170V30H132.8V38.6H167.7V64.7H132.8V74H172.4V102H101.2Z"/><path fill="currentColor" d="M214.7 28.1V40.4H223.7Q227.3 40.4 229.5 38.8Q231.8 37.2 231.8 33.8Q231.8 31 229.4 29.5Q227 28.1 223 28.1ZM214.7 62V75.6H224.7Q228.7 75.6 231.1 73.8Q233.6 72.1 233.6 68.7Q233.6 66.7 232.6 65.4Q231.5 64.1 229.9 63.4Q228.4 62.6 226.6 62.3Q224.9 62 223.3 62ZM248.7 50Q252.3 50.9 255.7 52.8Q259 54.7 261.7 57.6Q264.4 60.5 266 64.3Q267.5 68.1 267.5 72.8Q267.5 81 264.2 86.5Q260.9 92.1 255.4 95.6Q250 99 243 100.5Q236 102 228.7 102H183.3V2H224.4Q230.5 2 237.4 2.9Q244.2 3.8 250 6.6Q255.8 9.3 259.6 14.6Q263.4 19.9 263.4 28.6Q263.4 36.6 259.4 41.8Q255.4 47.1 248.7 49.6ZM273.7 51.4Q273.7 39.4 277.9 29.8Q282.2 20.1 289.6 13.3Q297 6.5 307.2 2.8Q317.3 -0.8 329.2 -0.8Q341.1 -0.8 351.2 2.8Q361.4 6.5 368.9 13.3Q376.4 20.1 380.6 29.8Q384.9 39.4 384.9 51.4Q384.9 63.4 380.6 73.3Q376.4 83.2 368.9 90.2Q361.4 97.2 351.2 101Q341.1 104.8 329.2 104.8Q317.3 104.8 307.2 101Q297 97.2 289.6 90.2Q282.2 83.2 277.9 73.3Q273.7 63.4 273.7 51.4ZM309.4 51.4Q309.4 56.4 310.9 60.5Q312.4 64.6 315 67.5Q317.6 70.5 321.3 72.1Q325 73.8 329.2 73.8Q333.4 73.8 337 72.1Q340.6 70.5 343.3 67.5Q346 64.6 347.5 60.5Q349 56.4 349 51.4Q349 46.6 347.5 42.6Q346 38.6 343.3 35.8Q340.6 33.1 337 31.5Q333.4 30 329.2 30Q325 30 321.3 31.5Q317.6 33.1 315 35.8Q312.4 38.6 310.9 42.6Q309.4 46.6 309.4 51.4ZM396 2H429.5L458 52.7H458.6L457.1 2H489.1V102H454.7L427.1 54.3H426.5L427.9 102H396ZM530.4 104.8Q523.6 104.8 517.6 102.8Q511.5 100.9 506.6 97.5Q501.7 94.1 498.2 89.4Q494.7 84.8 493.3 79.4L522.1 68.4Q522.6 70.6 524.1 72.4Q525.6 74.2 528.2 74.2Q531.4 74.2 532.5 72Q533.7 69.8 533.7 66.4V2H567.4V65Q567.4 71.8 565.9 78.8Q564.5 85.9 560.4 91.7Q556.3 97.5 549.1 101.2Q541.9 104.8 530.4 104.8ZM578.1 51.4Q578.1 39.4 582.4 29.8Q586.6 20.1 594 13.3Q601.4 6.5 611.6 2.8Q621.8 -0.8 633.6 -0.8Q645.5 -0.8 655.7 2.8Q665.8 6.5 673.3 13.3Q680.8 20.1 685 29.8Q689.3 39.4 689.3 51.4Q689.3 63.4 685 73.3Q680.8 83.2 673.3 90.2Q665.8 97.2 655.7 101Q645.5 104.8 633.6 104.8Q621.8 104.8 611.6 101Q601.4 97.2 594 90.2Q586.6 83.2 582.4 73.3Q578.1 63.4 578.1 51.4ZM613.9 51.4Q613.9 56.4 615.3 60.5Q616.8 64.6 619.4 67.5Q622 70.5 625.7 72.1Q629.4 73.8 633.6 73.8Q637.9 73.8 641.5 72.1Q645.1 70.5 647.8 67.5Q650.4 64.6 651.9 60.5Q653.4 56.4 653.4 51.4Q653.4 46.6 651.9 42.6Q650.4 38.6 647.8 35.8Q645.1 33.1 641.5 31.5Q637.9 30 633.6 30Q629.4 30 625.7 31.5Q622 33.1 619.4 35.8Q616.8 38.6 615.3 42.6Q613.9 46.6 613.9 51.4ZM745.3 104.8Q733.6 104.8 724.9 101.6Q716.2 98.3 710.4 92.7Q704.6 87 701.8 79.3Q699 71.6 699 62.7V2H732.6V59.1Q732.6 66.3 736.1 70.3Q739.5 74.3 745.9 74.3Q752.2 74.3 755.7 70.3Q759.2 66.3 759.2 59.1V2H792.6V62.7Q792.6 71.6 789.6 79.3Q786.6 87 780.6 92.7Q774.7 98.3 765.9 101.6Q757 104.8 745.3 104.8ZM806.9 2H849.9Q857.3 2 864.6 3.5Q871.8 5 877.6 8.7Q883.3 12.5 886.8 18.7Q890.3 25 890.3 34.5Q890.3 43.7 885.8 50.7Q881.3 57.6 872.8 61.5L898.2 102H859.5L840.3 66.3H839.4V102H806.9ZM839.1 44.2H845.7Q847.4 44.2 849.4 43.9Q851.5 43.7 853.3 42.7Q855 41.8 856.2 40.2Q857.4 38.6 857.4 35.9Q857.4 33.2 856.4 31.7Q855.5 30.1 853.9 29.3Q852.3 28.6 850.5 28.3Q848.7 28.1 847.1 28.1H839.1Z"/></svg></h1><p class="lien" id="lien"><i></i><span>Chargement…</span></p><div class="reveils" id="reveils" role="radiogroup" aria-label="Réveil" hidden></div></header>
 <p class="avis" id="avis" role="status" hidden></p>
 <nav><div role="tablist" aria-label="Rubriques">
 <button role="tab" id="t-alarmes" aria-controls="alarmes"><svg class="i"><use href="#cloche"/></svg>Alarmes</button>
@@ -190,6 +190,8 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
    <div class="pile sous"><label class="champ"><span>Station habituelle</span><select data-cle="radio.station" class="liste-stations"></select><span class="doux petit">Aussi utilisée quand vous dites « mets la radio ».</span></label></div></li>
  </ol>
  <div><button class="bouton neutre" data-action="annonce">Écouter l’annonce maintenant</button></div>
+ <div class="carte pile" data-si="silence"><div class="serre"><h3>Matins silencieux</h3><p class="doux">Ces matins-là, le réveil sonne mais ne dit rien ensuite : ni annonce, ni journal, ni radio, ni état du trajet.</p></div>
+  <div class="jours" data-liste="silence" role="group" aria-label="Matins silencieux"></div></div>
 </section>
 <section role="tabpanel" id="ecouter" aria-labelledby="t-ecouter" tabindex="-1" hidden>
  <div class="carte pile"><div class="ligne entre"><div class="serre"><h2 id="lectureNom">Rien ne joue</h2><p class="doux" id="lectureEtat">Touchez une station pour l’écouter sur le réveil.</p></div><button class="bouton plein" id="arreter" hidden>Arrêter</button></div>
@@ -202,6 +204,7 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
  <div class="serre" data-si="phrases"><h2>Que demander ?</h2><p class="doux">Dites votre mot clé, ou appuyez brièvement sur le bouton du haut, puis parlez. Touchez une phrase pour l’essayer d’ici.</p></div>
  <div class="carte pile" id="phrases" data-si="phrases"></div>
  <form class="carte pile" id="commande" data-si="phrases"><label class="champ"><span>Essayer une autre phrase</span><input id="phrase" maxlength="300" autocomplete="off" placeholder="Réveille-moi demain à 7 h 20"></label><div><button class="bouton">Envoyer</button></div><p id="derniere" class="doux"></p></form>
+ <div class="carte pile" id="apprises" hidden><div class="serre"><h3>Ordres appris</h3><p class="doux">Les ordres simples sont compris sur place. Les autres passent par une API d’IA, puis sont retenus ici après trois réponses identiques. Si l’un d’eux est faux, oubliez-le.</p></div><div class="pile" id="listeApprises"></div></div>
  <div class="carte pile"><div class="serre"><h3>Mot clé</h3><p id="etatMot"></p></div>
   <p class="doux">Le réveil affichera « OK BONJOUR » : dites plutôt le mot de votre choix, quatre fois, de la même façon, dans une pièce calme.</p>
   <div class="ligne"><button class="bouton neutre" id="motOui">Enregistrer un mot clé</button><button class="texte" id="motNon" hidden>Annuler l’enregistrement</button></div></div>
@@ -219,8 +222,9 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
    <label class="reglage"><span>Luminosité la nuit</span><output></output><input type="range" min="1" max="100" data-cle="affichage.nuit" data-unite="%"></label>
    <label class="champ"><span>Commence à</span><input type="time" required data-cle="affichage.debut"></label>
    <p class="doux petit">Se termine juste avant la première alarme du matin. Sans alarme, à ces heures :</p>
-   <div class="ligne entre"><label class="champ" style="flex:1"><span>En semaine</span><input type="time" required data-cle="affichage.fin"></label><label class="champ" style="flex:1"><span>Le week-end</span><input type="time" required data-cle="affichage.fin_weekend"></label></div></div></div>
+   <div class="ligne entre"><label class="champ" style="flex:1"><span>En semaine</span><input type="time" required data-cle="affichage.fin"></label><label class="champ" style="flex:1"><span id="finLibre">Le week-end</span><input type="time" required data-cle="affichage.fin_weekend"></label></div></div></div>
  <div class="carte pile" id="radioDefaut" hidden><h2>Radio</h2><label class="champ"><span>Radio par défaut</span><select data-cle="radio.station" class="liste-stations"></select><span class="doux petit">Celle que le réveil met quand vous dites « mets la radio », sans préciser.</span></label></div>
+ <div class="carte pile" data-si="vacances"><h2>Vacances scolaires</h2><label class="champ"><span>Calendrier officiel</span><select id="region"></select><span class="doux petit" id="aideRegion" role="status"></span></label></div>
  <div class="carte pile"><h2>Durées</h2>
   <label class="champ"><span>Report de l’alarme (minutes)</span><input type="number" inputmode="numeric" min="1" max="60" step="1" required data-cle="rappel_minutes" data-nombre><span class="doux petit">Après un appui court pendant la sonnerie, de 1 à 60 minutes.</span></label>
   <label class="champ" data-si="radio-minutes"><span>Arrêt automatique de la radio</span><select data-cle="radio.minutes" data-nombre><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 heure</option><option value="120">2 heures</option></select></label></div>
@@ -234,11 +238,20 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
   <div class="pile"><div class="choix" role="radiogroup" aria-label="Répétition"><label><input type="radio" name="genre" value="date"><span>Une seule fois</span></label><label><input type="radio" name="genre" value="jours"><span>Certains jours</span></label></div>
    <label class="champ" id="zoneDate"><span>Date</span><input type="date" id="eDate"></label>
    <div class="pile" id="zoneJours"><div class="jours" id="eJours" role="group" aria-label="Jours"></div><div class="phrases"><button type="button" data-jours="0,1,2,3,4">Semaine</button><button type="button" data-jours="5,6">Week-end</button><button type="button" data-jours="0,1,2,3,4,5,6">Tous les jours</button></div></div>
+   <label class="ligne entre" id="zoneVacances"><span class="serre"><span>Pas pendant les vacances</span><span class="doux petit" id="aideVacances"></span></span><input type="checkbox" role="switch" class="inter" id="eVacances"></label>
    <div class="ligne entre note" id="zoneSauf" hidden><span></span><button type="button" class="texte">Rétablir</button></div></div>
   <div class="pile"><label class="champ"><span>Sonnerie</span><select id="eSon"></select></label><div><button type="button" class="texte" id="eEssai">Écouter sur le réveil dans 20 secondes</button></div></div>
   <div class="pile" data-si="condition"><h3>Selon la météo</h3><div class="grille" id="eMeteo" role="radiogroup" aria-label="Condition météo"></div>
    <label class="champ" id="zoneEffet"><span>Dans ce cas</span><select id="eEffet"></select><span class="doux petit" id="aideMeteo"></span></label>
    <div id="zonePrevision"><button type="button" class="texte" id="ePrevision">Voir la prévision actuelle</button></div></div>
+  <div class="pile" id="zoneTrajet"><h3>Trajet</h3><div class="choix" role="radiogroup" aria-label="Trajet"><label><input type="radio" name="trajet" value=""><span>Aucun</span></label><label data-si="train"><input type="radio" name="trajet" value="train"><span>Transports publics</span></label><label data-si="voiture"><input type="radio" name="trajet" value="voiture"><span>Voiture</span></label></div>
+   <div class="pile" id="zoneTrain"><label class="champ"><span>Départ (gare, arrêt ou adresse)</span><input id="eGare" maxlength="100" autocomplete="off"></label>
+    <label class="champ"><span>Arrivée (gare, arrêt ou adresse)</span><input id="eDestination" maxlength="100" autocomplete="off"></label>
+    <div><button type="button" class="bouton neutre" id="eTrains">Choisir le train</button></div>
+    <div class="pile" id="zoneRoute"><label class="champ"><span>Heure de départ habituelle</span><input type="time" id="eDepart"></label><p class="note" id="sansCle">La clé Google Maps n’est pas encore enregistrée : ce trajet n’est pas surveillé et l’alarme sonne à l’heure normale.</p><div><button type="button" class="bouton neutre" id="eRoute">Voir la durée</button></div>
+     <p class="doux petit">Dès 10 minutes de plus que d’habitude, l’alarme est avancée d’autant, 45 minutes au plus. Elle ne sonne jamais plus tard que prévu.</p></div><div class="phrases" id="listeTrains" role="group" aria-label="Trains"></div><p id="choixTrain" role="status"></p>
+    <p class="doux petit" id="aideTrain">Premier train supprimé : l’alarme est décalée selon le trajet suivant. Retard dès 5 minutes ou correspondance menacée : elle ne bouge pas, le téléphone est prévenu.</p>
+    <div data-si="telephone"><button type="button" class="texte" id="eTelephone">Envoyer une notification d’essai</button></div></div></div>
   <div id="zoneRetirer"><button type="button" class="texte" id="eRetirer">Supprimer cette alarme</button></div>
  </div>
  <div class="pied"><div id="bilan" aria-live="polite" class="serre"></div><div class="deux"><button type="button" class="bouton neutre" id="eAnnuler">Annuler</button><button class="bouton plein" id="eSauver">Enregistrer</button></div></div>
@@ -265,9 +278,9 @@ const METEO=[["","rien","Toujours"],["pluie","nuage","S’il pleut"],["neige","f
 const AIDE={pluie:"Pluie prévue dans les 2 heures qui suivent.",neige:"Au moins 1 cm de neige pendant la nuit.",gel:"0 °C ou moins avant l’heure du réveil."};
 const EFFETS=[["annuler","Ne pas sonner"],...[60,45,30,15].map(n=>[-n,"Sonner "+n+" min plus tôt"]),...[15,30,60,120].map(n=>[n,"Sonner "+n+" min plus tard"])];
 const PHRASES={"Alarmes":["Réveille-moi demain à 7 heures","À quelle heure est mon réveil ?","Annule l’alarme"],"Le jour":["Quel temps fera-t-il demain ?","Mes rendez-vous","Quelle heure est-il ?","Bonne nuit"],"Écouter":["Mets la radio","Mets le journal","Plus fort","Arrête la radio"],"Pour rire":["Raconte une blague","Tais-toi","C’est une bonne situation, ça, scribe ?"]};
-const DEFAUTS={annonce:{active:false,ecran:false,prenom:"",agenda:true},radio:{station:"la-1ere",apres:false,journal:false,minutes:30},volume:{alarme:4,annonce:2,radio:2},affichage:{cadran:1,jour:100,auto:true,cadran_nuit:2,nuit:20,debut:"22:00",fin:"07:00",fin_weekend:"08:00"},rappel_minutes:9};
+const DEFAUTS={annonce:{active:false,ecran:false,prenom:"",agenda:true},radio:{station:"la-1ere",apres:false,journal:false,minutes:30},volume:{alarme:4,annonce:2,radio:2},affichage:{cadran:1,jour:100,auto:true,cadran_nuit:2,nuit:20,debut:"22:00",fin:"07:00",fin_weekend:"08:00"},silence:[],rappel_minutes:9};
 let etat=null,joignable=true,occupe=0,change={},edite=null,choix=null;try{choix=localStorage.getItem("reveil")}catch{}
-const sait=c=>!etat?.capacites||etat.capacites.includes(c),avec=u=>choix?u+(u.includes("?")?"&":"?")+"reveil="+encodeURIComponent(choix):u;
+const NEUVES=["train","voiture","vacances","silence","telephone","ordres"],sait=c=>etat?.capacites?etat.capacites.includes(c):!NEUVES.includes(c),avec=u=>choix?u+(u.includes("?")?"&":"?")+"reveil="+encodeURIComponent(choix):u;
 const copie=x=>JSON.parse(JSON.stringify(x)),pareil=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function el(t,p={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(p)){if(k.includes("-")||k==="role")n.setAttribute(k,v);else n[k]=v}n.append(...e);return n}
 function icone(n){const s=document.createElementNS("http://www.w3.org/2000/svg","svg"),u=document.createElementNS("http://www.w3.org/2000/svg","use");s.setAttribute("class","i");s.setAttribute("aria-hidden","true");u.setAttribute("href","#"+n);s.append(u);return s}
@@ -281,7 +294,9 @@ function jour(d){const s=iso(d);return s===iso(new Date())?"aujourd’hui":s===i
 function dans(d){let m=Math.max(1,Math.ceil((d-Date.now())/60000));if(m<60)return"dans "+m+" min";const h=Math.floor(m/60);if(h<48)return"dans "+h+"\u00a0h"+(m%60?"\u00a0"+deux(m%60):"");return"dans "+Math.floor(h/24)+" jours"}
 function suivante(r){const[h,m]=(r.heure||"").split(":").map(Number);if(!(h>=0))return null;const a=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m);
   if("date"in r){if(!r.date)return null;const[y,mo,j]=r.date.split("-").map(Number),d=a(new Date(y,mo-1,j));return d>new Date()&&!r.sauf?.includes(r.date)?d:null}
-  for(let n=0;n<=14;n++){const d=a(plus(n));if(r.jours.includes(J[(d.getDay()+6)%7])&&d>new Date()&&!r.sauf?.includes(iso(d)))return d}return null}
+  for(let n=0;n<=(r.hors_vacances?100:14);n++){const d=a(plus(n));if(r.jours.includes(J[(d.getDay()+6)%7])&&d>new Date()&&!r.sauf?.includes(iso(d))&&!(r.hors_vacances&&vacances(iso(d))))return d}return null}
+const vacances=j=>(etat?.vacances||[]).find(v=>v[0]<=j&&j<v[1]);
+const reprise=r=>{const d=suivante(r);return d?"Vacances : reprend "+jour(d):""};
 const passee=r=>"date"in r&&!suivante(r);
 function repetition(r){if("date"in r){const[y,m,j]=r.date.split("-").map(Number),t=jour(new Date(y,m-1,j));return t[0].toUpperCase()+t.slice(1)}
   const n=J.map((j,i)=>r.jours.includes(j)?i:-1).filter(i=>i>=0),s=n.join();
@@ -306,7 +321,7 @@ function selecteur(d){const l=d?.reveils||[],s=JSON.stringify([l,d?.reveil]);if(
     el("span",{className:r.connecte?"":"absent"},el("i"),r.nom))));if(actif)$("reveils").querySelector(":checked")?.focus()}
 function rubriquesDuServeur(d){const s=JSON.stringify([d.capacites,d.phrases]);if(s===rubriques)return;rubriques=s;tous("[data-si]").forEach(n=>n.hidden=!sait(n.dataset.si));$("radioDefaut").hidden=!d.capacites?.includes("radio-defaut");$("agendaMaison").hidden=!d.capacites?.includes("agenda-maison");
   const seul=!!d.capacites?.includes("volume-unique");$("nomVolume").textContent=seul?"Volume du réveil":"Alarme";$("nomVolume2").textContent=seul?"Volume":"Volume de la radio";
-  proposer(d.phrases||PHRASES);if(tous("[role=tab][aria-selected=true]")[0]?.hidden)ouvrir("alarmes")}
+  const p=copie(PHRASES);p["Le jour"].splice(1,0,...sait("train")?["Est-ce que mon train est à l’heure ?"]:[],...sait("voiture")?["Y a-t-il des bouchons ?"]:[]);proposer(d.phrases||p);$("zoneTrajet").hidden=!sait("train")&&!sait("voiture");if(tous("[role=tab][aria-selected=true]")[0]?.hidden)ouvrir("alarmes")}
 /* Applique une modification aux reglages les plus recents, meme s'ils ont change ailleurs. */
 async function modifier(f){occupe++;try{for(let n=0;;n++){const c=copie(etat.config);f(c);
   try{recevoir(await appel("/api/config",c,{"X-Version":etat.version}));return}
@@ -330,7 +345,9 @@ function poser(cle,v){if(pareil(v,lu(cle)))delete change[cle];else change[cle]=v
 const champs=tous("[data-cle]");
 champs.forEach(n=>{const lire=()=>n.type==="checkbox"?n.checked:n.type==="range"||"nombre"in n.dataset?+n.value:n.value;
   n.addEventListener(n.type==="checkbox"||n.type==="radio"||n.tagName==="SELECT"?"change":"input",()=>poser(n.dataset.cle,n.dataset.cle==="annonce.prenom"?n.value.trimStart():lire()))});
-function reglages(){champs.forEach(n=>{const v=valeur(n.dataset.cle);
+const listes=tous("[data-liste]");
+listes.forEach(g=>g.append(...J.map((j,i)=>el("button",{type:"button",textContent:j[0].toUpperCase(),"aria-label":JOURS[i],onclick(){const v=valeur(g.dataset.liste);poser(g.dataset.liste,J.filter(x=>x===j?!v.includes(j):v.includes(x)))}}))));
+function reglages(){listes.forEach(g=>tous("button",g).forEach((b,i)=>b.setAttribute("aria-pressed",valeur(g.dataset.liste).includes(J[i]))));champs.forEach(n=>{const v=valeur(n.dataset.cle);
     if(n.type==="checkbox")n.checked=!!v;else if(n.type==="radio")n.checked=String(v)===n.value;else if(n!==document.activeElement&&n.value!==String(v))n.value=v;
     if(n.type==="range")n.parentNode.querySelector("output").textContent=n.dataset.unite==="sur8"?v+1+" / 8":v+" %"});
   tous("[data-etape]").forEach(l=>l.classList.toggle("actif",!!valeur(l.dataset.etape)&&(l.dataset.etape!=="annonce.ecran"||!!valeur("annonce.active"))));
@@ -365,10 +382,16 @@ function recevoir(d){const avant=etat;etat=d;if(d.reveil&&!choix)retenir(d.revei
   for(const k in change)if(pareil(change[k],lu(k)))delete change[k];reglages();
   if(!avant||!pareil(avant.agendas,d.agendas))$("agendas").replaceChildren(...d.agendas.length?d.agendas.map(a=>el("div",{className:"ligne entre"},el("span",{textContent:a.nom}),el("button",{type:"button",className:"texte",textContent:"Retirer",onclick(){if(confirm("Retirer l’agenda « "+a.nom+" » ? Il faudra recoller son lien pour le remettre."))agir("/api/agenda/retirer",{id:a.id},"Agenda retiré.")}}))):[el("span",{className:"doux",textContent:"Aucun agenda."})]);
   $("nomsAgendas").textContent=d.agendas.length?"Lus dans Home Assistant : "+d.agendas.map(a=>a.nom).join(", ")+".":"Aucun agenda trouvé dans Home Assistant.";
+  if(d.vacances_regions){const n=$("region");if(n.options.length!==d.vacances_regions.length+1)n.replaceChildren(...[["","Aucun"],...d.vacances_regions].map(([v,t])=>el("option",{value:v,textContent:t})));if(!n.disabled)n.value=d.vacances_region;const v=d.vacances[0];
+    $("aideRegion").textContent=avisRegion||(v?v[2]+" : "+(v[0]<=iso(new Date())?"jusqu’à la reprise du ":"du "+v[0].slice(8)+"."+v[0].slice(5,7)+", reprise le ")+v[1].slice(8)+"."+v[1].slice(5,7)+". ":"")+(avisRegion?"":"Chaque alarme répétée peut ensuite être réglée pour ne pas sonner ces jours-là.")}
+  $("finLibre").textContent=d.vacances?.length?"Week-end et vacances":"Le week-end";
   $("etatMot").textContent=d.mot===true?"Un mot clé est enregistré.":d.mot===false?"Aucun mot clé : utilisez le bouton du haut.":"État inconnu.";
+  const p=d.ordres||[],marque=JSON.stringify(p);$("apprises").hidden=!p.length||!sait("ordres");
+  if($("listeApprises").dataset.marque!==marque){$("listeApprises").dataset.marque=marque;$("listeApprises").replaceChildren(...p.map(([cle,phrase,effet])=>{const l=el("div",{className:"ligne entre"}),t=el("span",{className:"serre"});t.append(el("span",{textContent:"« "+phrase+" »"}),el("span",{className:"doux petit",textContent:effet}));
+    const b=el("button",{type:"button",className:"texte",textContent:"Oublier",onclick:async()=>{b.disabled=true;try{recevoir(await appel("/api/oublier",{phrase:cle}))}catch(e){b.disabled=false;b.textContent=e.message}}});b.setAttribute("aria-label","Oublier « "+phrase+" »");l.append(t,b);return l}))}
   $("derniere").textContent=d.voix?.texte?"Dernière phrase reçue : « "+d.voix.texte+" ». Réponse : "+(d.voix.reponse==="fait"?"exécutée.":d.voix.reponse):""}
 function prochaine(){const s=etat.sonneries[0],h=$("heureProchaine");h.classList.toggle("mots",!s);$("cloche1").style.opacity=s?1:.5;$("decision").hidden=!etat.decision;$("decision").textContent=etat.decision;
-  if(!s){h.textContent="Aucune alarme";$("jourProchain").textContent="";$("resume").textContent="Le réveil ne sonnera pas.";$("arc").style.display="none";$("sauter").hidden=true;return}
+  if(!s){h.textContent="Aucune alarme";$("jourProchain").textContent="";const v=etat.config.reveils.filter(r=>r.actif!==false&&r.hors_vacances).map(r=>[suivante(r),r]).filter(x=>x[0]).sort((x,y)=>x[0]-y[0])[0];$("resume").textContent=v?"Reprise "+jour(v[0])+" à "+v[1].heure+", après les vacances.":"Le réveil ne sonnera pas.";$("arc").style.display="none";$("sauter").hidden=true;return}
   const d=new Date(s.instant*1000),r=etat.config.reveils.find(r=>r.nom===s.nom),m=(d-Date.now())/864e5,j=jour(d);h.textContent=heure(d);$("jourProchain").textContent=j[0].toUpperCase()+j.slice(1);
   $("arc").style.display=m<1?"":"none";$("arc").setAttribute("stroke-dasharray",(m*100).toFixed(1)+" 100");
   $("resume").textContent="Sonne "+dans(d)+(s.envoyee?"":". Pas encore reçue par le réveil");
@@ -377,12 +400,12 @@ async function sauter(r,date){try{await modifier(c=>{const x=c.reveils.find(x=>x
   dire("Cette sonnerie est annulée."+("date"in r?"":" Les suivantes sont gardées."),{nom:"Rétablir",action:()=>remettre(r)})}catch(e){dire(e.message,{faute:true})}}
 async function remettre(r){try{await modifier(c=>{const i=c.reveils.findIndex(x=>x.nom===r.nom);if(i<0)c.reveils.push(r);else c.reveils[i]=r});dire("Alarme rétablie.")}catch(e){dire(e.message,{faute:true})}}
 function statut(r){if(passee(r))return["Passée",""];if(r.actif===false)return["Désactivée",""];const s=etat.sonneries.find(s=>s.nom===r.nom);
-  if(!s)return["Aucune sonnerie prévue dans les 7 jours",""];return s.envoyee?["Reçue par le réveil","ok"]:["En attente du réveil","attente"]}
+  if(!s)return[r.hors_vacances&&reprise(r)||"Aucune sonnerie prévue dans les 7 jours",""];return s.envoyee?["Reçue par le réveil","ok"]:["En attente du réveil","attente"]}
 function liste(){const r=[...etat.config.reveils].sort((a,b)=>passee(a)-passee(b)||a.heure.localeCompare(b.heure)),vieilles=r.filter(passee);
   const cartes=r.map(r=>{const eteinte=r.actif===false||passee(r),[t,c]=statut(r),rep=repetition(r);
     const inter=el("input",{type:"checkbox",className:"inter",role:"switch",checked:!eteinte,disabled:passee(r),"aria-label":"Alarme de "+r.heure+", "+rep,async onchange(){const v=this.checked;this.disabled=true;
       try{await modifier(c=>{const x=c.reveils.find(x=>x.nom===r.nom);if(x)x.actif=v});dire(bilanAlarme(r.nom))}catch(e){dire(e.message,{faute:true});liste()}}});
-    const details=[r.radio?nomRadio(r.radio):SONS[(r.son||1)-1]];if(r.condition)details.push(effet(r.condition));const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));
+    const details=[r.radio?nomRadio(r.radio):SONS[(r.son||1)-1]];if(r.train)details.push("train de "+r.train.heure+" pour "+r.train.destination);if(r.voiture)details.push("voiture à "+r.voiture.heure+" pour "+r.voiture.destination);if(r.hors_vacances&&!("date"in r)&&etat.vacances?.length)details.push("sauf vacances");if(r.condition)details.push(effet(r.condition));const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));
     if(sauf.length)details.push("sauf le "+sauf.map(d=>+d.slice(8)+"."+d.slice(5,7)).join(", "));
     return el("div",{className:"carte alarme"+(eteinte?" eteinte":"")},el("button",{type:"button",className:"ouvre","aria-label":"Modifier l’alarme de "+r.heure+", "+rep,onclick(){editer(r)}},el("span",{className:"h",textContent:r.heure}),
       el("span",{className:"serre"},el("span",{className:"quand",textContent:rep}),el("span",{className:"doux petit",textContent:details.join(" · ")}),el("span",{className:"etat "+c,textContent:t}))),inter)});
@@ -391,7 +414,7 @@ function liste(){const r=[...etat.config.reveils].sort((a,b)=>passee(a)-passee(b
     try{await modifier(c=>{c.reveils=c.reveils.filter(x=>!n.includes(x.nom))});dire("Alarmes passées retirées.",{nom:"Remettre",action:()=>modifier(c=>c.reveils.push(...vieilles)).catch(e=>dire(e.message,{faute:true}))})}catch(e){dire(e.message,{faute:true})}}})));
   $("liste").replaceChildren(...cartes);bandeau()}
 function bilanAlarme(nom){const r=etat.config.reveils.find(r=>r.nom===nom),s=etat.sonneries.find(s=>s.nom===nom);if(!r)return"Alarme supprimée.";
-  if(r.actif===false)return"Alarme de "+r.heure+" désactivée. Elle ne sonnera pas.";if(!s)return"Alarme enregistrée, sans sonnerie dans les 7 jours.";
+  if(r.actif===false)return"Alarme de "+r.heure+" désactivée. Elle ne sonnera pas.";if(!s)return r.hors_vacances&&suivante(r)?"Alarme enregistrée. Elle sonnera "+jour(suivante(r))+", après les vacances.":"Alarme enregistrée, sans sonnerie dans les 7 jours.";
   const d=new Date(s.instant*1000);return s.envoyee&&etat.connecte?"C’est réglé : le réveil sonnera "+jour(d)+" à "+heure(d)+", "+dans(d)+".":"Alarme enregistrée. Le réveil n’est pas connecté, il la recevra à son retour."}
 
 /* editeur d'alarme */
@@ -403,12 +426,18 @@ $("eMeteo").append(...METEO.map(([v,i,n])=>el("label",{className:"tuile"},el("in
 function editer(r){const neuve=!r;if(neuve)r={nom:"a"+Date.now().toString(36),actif:true,heure:"07:00",jours:J.slice(0,5)};
   edite={neuve,r:copie(r),avant:copie(r),jours:"date"in r?J.slice(0,5):r.jours,tente:false};if(passee(r)){delete edite.r.date}
   if(!("date"in edite.r)&&!edite.r.jours){edite.r.date="";edite.r.date=prochaineDate(edite.r.heure)}
-  $("titreEditeur").textContent=neuve?"Nouvelle alarme":"Modifier l’alarme";$("eHeure").value=r.heure;$("eSauver").textContent="Enregistrer";$("eSauver").disabled=false;sonneries();editeur();D.showModal();tous(".corps")[0].scrollTop=0}
+  $("titreEditeur").textContent=neuve?"Nouvelle alarme":"Modifier l’alarme";$("eHeure").value=r.heure;$("eSauver").textContent="Enregistrer";$("eSauver").disabled=false;$("listeTrains").replaceChildren();sonneries();editeur();D.showModal();tous(".corps")[0].scrollTop=0}
 function prochaineDate(h){const[a,b]=h.split(":").map(Number),n=new Date();return iso(plus(a*60+b>n.getHours()*60+n.getMinutes()?0:1))}
-function controle(){const r=edite.r;if(!r.heure)return"Choisissez une heure.";if("date"in r){if(!r.date)return"Choisissez une date.";if(!suivante({...r,sauf:[]}))return"Cette date et cette heure sont déjà passées."}else if(!r.jours.length)return"Choisissez au moins un jour.";return""}
+function controle(){const r=edite.r;if(!r.heure)return"Choisissez une heure.";if("date"in r){if(!r.date)return"Choisissez une date.";if(!suivante({...r,sauf:[]}))return"Cette date et cette heure sont déjà passées."}else if(!r.jours.length)return"Choisissez au moins un jour.";
+  if(r.train){if(!r.train.gare.trim()||!r.train.destination.trim())return"Indiquez le départ et l’arrivée, ou choisissez « Aucun » trajet.";if(!r.train.heure)return"Choisissez votre train.";if(r.train.heure<=r.heure)return"Ce train part avant l’alarme."}
+  if(r.voiture){if(!r.voiture.gare.trim()||!r.voiture.destination.trim())return"Indiquez le départ et l’arrivée, ou choisissez « Aucun » trajet.";if(!r.voiture.heure)return"Indiquez votre heure de départ en voiture.";if(r.voiture.heure<=r.heure)return"Ce départ est avant l’alarme."}return""}
 function editeur(){const r=edite.r,une="date"in r;tous('[name=genre]').forEach(n=>n.checked=(n.value==="date")===une);$("zoneDate").hidden=!une;$("zoneJours").hidden=une;
   if(une){$("eDate").min=iso(new Date());if(document.activeElement!==$("eDate"))$("eDate").value=r.date}else tous("button",$("eJours")).forEach((b,i)=>b.setAttribute("aria-pressed",r.jours.includes(J[i])));
   const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));$("zoneSauf").hidden=!sauf.length;$("zoneSauf").firstChild.textContent="Ne sonnera pas le "+sauf.map(d=>+d.slice(8)+"."+d.slice(5,7)).join(", ")+".";
+  $("zoneVacances").hidden=une||!sait("vacances")||!etat.vacances?.length;$("eVacances").checked=!!r.hors_vacances;const v=etat.vacances?.[0];if(v)$("aideVacances").textContent=v[2]+" : du "+v[0].slice(8)+"."+v[0].slice(5,7)+", reprise le "+v[1].slice(8)+"."+v[1].slice(5,7)+"."+(etat.vacances_verifiees?" Dates officielles, vérifiées le "+iso(new Date(etat.vacances_verifiees*1000)).split("-").reverse().slice(0,2).join(".")+".":"");
+  const t=trajet(),auto=!!r.voiture;tous("[name=trajet]").forEach(n=>n.checked=n.value===moyen());$("zoneTrain").hidden=!t;$("eTrains").hidden=auto;$("zoneRoute").hidden=!auto;$("aideTrain").hidden=auto;
+  if(t){for(const[i,k]of[["eGare","gare"],["eDestination","destination"]])if(document.activeElement!==$(i))$(i).value=t[k];if(auto&&document.activeElement!==$("eDepart"))$("eDepart").value=t.heure;$("sansCle").hidden=etat.voiture;$("eRoute").disabled=!etat.voiture||!t.gare||!t.destination||!t.heure;
+    if(!edite.occupe)$("choixTrain").textContent=edite.avisTrain||(!auto&&t.heure?"Train de "+t.heure+" pour "+t.destination+".":"");tous("button",$("listeTrains")).forEach(b=>b.setAttribute("aria-pressed",b.dataset.depart===t.heure))}
   $("eSon").value=r.radio?"radio:"+r.radio:r.son||1;$("eEssai").parentNode.hidden=!!r.radio;tous("[name=meteo]").forEach(n=>n.checked=n.value===(r.condition?.si||""));$("zoneEffet").hidden=!r.condition;if(r.condition){$("eEffet").value=r.condition.effet;$("aideMeteo").textContent=AIDE[r.condition.si]+" Vérifié 10 minutes avant l’heure la plus proche. Si la météo est indisponible, l’alarme sonne à l’heure normale."}
   const enregistree=!edite.neuve&&pareil(r,edite.avant);$("zonePrevision").hidden=!r.condition||!enregistree||r.actif===false;$("zoneRetirer").hidden=edite.neuve;
   const faute=controle(),b=[];
@@ -423,6 +452,21 @@ tous("[name=genre]").forEach(n=>n.onchange=()=>{const r=edite.r;if(n.value==="da
 tous("[data-jours]").forEach(b=>b.onclick=()=>{edite.r.jours=b.dataset.jours.split(",").map(i=>J[i]);editeur()});
 $("eHeure").oninput=function(){edite.r.heure=this.value;const x=edite;if(x.neuve&&"date"in x.r&&this.value)x.r.date=prochaineDate(this.value);editeur()};
 $("eDate").oninput=function(){edite.r.date=this.value;editeur()};$("eSon").onchange=function(){if(this.value.startsWith("radio:"))edite.r.radio=this.value.slice(6);else{delete edite.r.radio;edite.r.son=+this.value}editeur()};
+let avisRegion="";$("region").onchange=async function(){const v=this.value;this.disabled=true;avisRegion="";$("aideRegion").textContent="Lecture du calendrier…";try{const d=await appel("/api/vacances",{region:v});this.disabled=false;recevoir(d)}catch(e){this.disabled=false;avisRegion=e.message;recevoir(etat)}};
+$("eVacances").onchange=function(){if(this.checked)edite.r.hors_vacances=true;else delete edite.r.hors_vacances;editeur()};
+const trajet=()=>edite.r.train||edite.r.voiture,moyen=()=>edite.r.train?"train":edite.r.voiture?"voiture":"";
+tous("[name=trajet]").forEach(n=>n.onchange=()=>{const r=edite.r,avant=moyen();if(avant){edite[avant]=r[avant];delete r[avant]}
+  if(n.value){const h=[...etat.config.reveils].reverse().find(x=>x[n.value])?.[n.value];r[n.value]=edite[n.value]||edite.avant[n.value]||(h?copie(h):{gare:"",destination:"",heure:""});if(!("date"in r)&&etat.vacances?.length)r.hors_vacances=true}edite.avisTrain="";$("listeTrains").replaceChildren();editeur()});
+for(const[i,k]of[["eGare","gare"],["eDestination","destination"]])$(i).oninput=function(){trajet()[k]=this.value;if(edite.r.train)trajet().heure="";edite.avisTrain="";$("listeTrains").replaceChildren();editeur()};
+$("eDepart").oninput=function(){edite.r.voiture.heure=this.value;edite.avisTrain="";editeur()};
+const chercher=async(attente,f)=>{const x=edite,m=moyen();if(!x.r.heure)return;x.occupe=true;$("choixTrain").textContent=attente;let l=[];try{l=await f(x)}catch(e){x.avisTrain=e.message}
+  x.occupe=false;if(edite!==x||moyen()!==m)return;$("listeTrains").replaceChildren(...l);editeur()};
+const demande=r=>({gare:trajet().gare,destination:trajet().destination,jour:iso(suivante(r)||new Date())});
+$("eTrains").onclick=()=>chercher("Consultation de l’horaire…",async x=>{const r=x.r,l=(await appel("/api/trains",{...demande(r),heure:r.heure})).trains;x.avisTrain=l.length?"De "+l[0].gare+" à "+l[0].destination+" :":"Aucun trajet trouvé ce jour-là après l’heure de l’alarme.";
+  return l.map(t=>{const b=el("button",{type:"button",textContent:t.depart+" → "+t.arrivee+(t.a_pied?" · départ à pied":"")+(t.changements.length?" · via "+t.changements.join(" puis "):" · direct")+(t.marche?" · arrêt "+t.arret+", puis "+t.marche+" min à pied":""),onclick(){Object.assign(r.train,{heure:t.depart,gare:t.gare,destination:t.destination});x.avisTrain="";editeur()}});b.dataset.depart=t.depart;return b})});
+$("eRoute").onclick=()=>chercher("Consultation de Google Maps…",async x=>{const d=await appel("/api/voiture",{...demande(x.r),heure:x.r.voiture.heure});
+  x.avisTrain="D’habitude "+d.habituelle+" min, prévu "+d.minutes+" min. "+d.km+" km"+(d.via?" par "+d.via:"")+"."+(d.douteux.length?" Google n’est pas certain "+(d.douteux.length>1?"des deux adresses":d.douteux[0]==="gare"?"du départ":"de l’arrivée")+" : vérifiez la distance.":"");return[]});
+$("eTelephone").onclick=async()=>{const n=$("eTelephone"),t=n.textContent;try{await appel("/api/telephone",{});n.textContent="Notification envoyée."}catch(e){n.textContent=e.message}setTimeout(()=>n.textContent=t,6000)};
 $("eEffet").onchange=function(){edite.r.condition.effet=this.value==="annuler"?this.value:+this.value;editeur()};
 tous("button",$("zoneSauf"))[0].onclick=()=>{delete edite.r.sauf;editeur()};
 $("eEssai").onclick=async()=>{const n=$("eEssai"),t=n.textContent;n.textContent=(await agir("/api/essai",{son:+$("eSon").value}))?"Sonnerie dans 20 secondes. Appui long en haut pour l’arrêter.":"Essai impossible, le réveil ne répond pas.";setTimeout(()=>n.textContent=t,9000)};

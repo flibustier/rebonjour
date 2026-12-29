@@ -15,15 +15,20 @@ import hashlib
 import json
 import os
 import queue
+import re
 import sys
 import threading
 import time
 
 import bonjour_affichage
 import bonjour_agenda
+import bonjour_maison
 import bonjour_meteo
 import bonjour_radio
 import bonjour_serveur as base
+import bonjour_train
+import bonjour_voiture
+import bonjour_vacances
 import bonjour_voix
 import bonjour_web
 
@@ -38,6 +43,7 @@ CALME = 15 * 60    # pas de mise a jour automatique juste apres une sonnerie
 REMPLACER, ANNULER, RAPPEL = 100, 103, 120
 # Le reveil n'a qu'un volume : minimum (1 sur 15), puis des crans de 2. Niveaux de 0 a 7.
 VOLUME_MINIMUM, VOLUME_PLUS = 78024, 78020
+VOLUME_AVANCE = 120  # secondes : laisse le temps de recommencer apres une coupure du Wi-Fi
 VOLUMES = {"alarme": 4, "annonce": 2, "radio": 2}
 TOUT_ARRETER = 102  # sonnerie, radio et parole
 
@@ -51,6 +57,8 @@ def lire_volumes(config):
 
 
 ENVOYEES = os.path.join(os.path.dirname(FICHIER), "envoyees.json")
+CAPACITES = ["matin", "condition", "meteo", "journal", "commune", "agenda-liens", "phrases", "volumes", "nuit",
+             "radio-minutes", "train", "voiture", "vacances", "silence", "ordres"]
 DECISIONS = os.path.join(os.path.dirname(FICHIER), "decisions.json")
 AVANCE = 10 * 60   # la meteo est consultee 10 minutes avant l'heure la plus proche
 
@@ -67,6 +75,10 @@ def occurrences(config, maintenant):
             raise ValueError("sonnerie de 1 à 8")
         if reveil.get("condition"):
             bonjour_meteo.verifier_condition(reveil["condition"])
+        if reveil.get("train"):
+            bonjour_train.verifier(reveil)
+        if reveil.get("voiture"):
+            bonjour_voiture.verifier(reveil)
         if "date" in reveil:
             dates = [dt.date.fromisoformat(reveil["date"])]
         else:
@@ -76,6 +88,8 @@ def occurrences(config, maintenant):
         for date in dates:
             if date.isoformat() in reveil.get("sauf", []):
                 continue  # une seule sonnerie annulee a la voix
+            if reveil.get("hors_vacances") and "date" not in reveil and bonjour_vacances.conge(date):
+                continue
             yield reveil, son, int(dt.datetime.combine(date, heure).timestamp())
 
 
@@ -84,11 +98,16 @@ def cle_decision(reveil, instant):
     return f"{reveil['nom']}-{instant}-{condition['si']}-{condition['effet']}"
 
 
+# <nom>-<instant normal>-<sonnerie>, puis ce qui a deplace l'alarme. Le nom peut contenir des tirets.
+IDENT = re.compile(r"(.+)-(\d+)-(\d+)(?:-meteo)?(?:-train-?\d+)?")
+
+
 def calculer(config, maintenant, decisions=None):
     """Liste triee des prochaines sonneries. Leve ValueError si un reveil est mal ecrit."""
     trouve = {}
     for reveil, son, normal in occurrences(config, maintenant):
         instant, ident = normal, f"{reveil['nom']}-{normal}-{son}"
+        connus = {ident, f"{ident}-meteo"}  # la meteo a pu changer d'avis apres le train
         if reveil.get("condition"):
             decision = (decisions or {}).get(cle_decision(reveil, normal))
             if decision and decision["remplie"]:
@@ -96,6 +115,11 @@ def calculer(config, maintenant, decisions=None):
                     continue
                 instant += reveil["condition"]["effet"] * 60
                 ident += "-meteo"
+        for decision in (decisions or {}).values():
+            if connus.intersection(decision.get("alarmes", ())):  # train supprime ou route chargee ; un identifiant neuf a chaque fois
+                instant += decision["decalage"]
+                ident += f"-train{decision['decalage']}"
+                break
         if instant > maintenant:
             trouve[ident] = alarme(ident, instant, son)
     return sorted(trouve.values(), key=lambda a: a["timestamp"])
@@ -112,12 +136,16 @@ class Reveils:
         self.verrou_son = threading.Lock()
         self.a_synchroniser = False
         self.affichage_envoye = None
+        self.volume_remis = None  # derniere alarme preparee : (instant, id)
         self.nuit_finie = None  # debut de la derniere nuit terminee
         self.journal = base.log
         self.mot = None  # empreinte vocale enregistree dans le reveil ?
         self.fin_mot = threading.Event()
         self.voix = {"texte": "", "reponse": ""}
         self.radio = bonjour_radio.Radio(base.log)
+        self.maison = bonjour_maison.Maison(base.log)
+        self.train = bonjour_train.Suivi(self, base.log)
+        self.voiture = bonjour_voiture.Suivi(self, base.log)
         self.coupures = 0  # un arret demande annule aussi la suite prevue
         self.dernier_arret = 0  # derniere alarme arretee pour de bon
         self.config = {"reveils": []}
@@ -242,6 +270,29 @@ class Reveils:
         """Niveau de la radio si elle joue, sinon celui de l'alarme."""
         with self.verrou_son:
             self.regler_volume(self.niveau_repos())
+
+    def preparer_volume(self, prochaine):
+        with self.verrou_son:
+            session = self.session
+            if self.radio.station:
+                return
+            self.regler_volume(self.niveau_repos())
+            # Apres une coupure en route, on recommence au passage suivant.
+            if self.session is session and self.connecte():
+                self.volume_remis = prochaine
+                base.log("Volume remis avant l'alarme")
+
+    def surveiller_volume(self):
+        """Les boutons du reveil changent le volume sans prevenir : on le remet avant chaque alarme."""
+        maintenant = time.time()
+        prochaine = min(((a["timestamp"], a["id"]) for a in list(self.envoyees)
+                         if a["timestamp"] > maintenant), default=None)
+        # Trop pres de l'heure, une coupure laisserait l'alarme presque muette.
+        if (prochaine is None or not 10 < prochaine[0] - maintenant <= VOLUME_AVANCE
+                or prochaine == self.volume_remis or not self.connecte() or self.sonnerie_recente()
+                or self.radio.station or self.verrou_son.locked()):
+            return
+        self.lancer(self.preparer_volume, prochaine)
 
     def niveau_repos(self):
         return lire_volumes(self.config)["radio" if self.radio.station else "alarme"]
@@ -415,6 +466,24 @@ class Reveils:
         base.log("Phrase non comprise")
         self.jouer_hal()
 
+    def demander_maison(self, phrase):
+        """Ordre en langage naturel. Ce qui est impossible ou interdit recoit la reponse de HAL."""
+        self.voix = {**self.voix, "reponse": "…"}
+        try:
+            dit = self.maison.demander(phrase)
+        except bonjour_maison.Refus as refus:
+            self.voix = {**self.voix, "reponse": f"impossible ({refus})"}
+            base.log(f"Maison : refus, {refus}")
+            return self.jouer_hal()
+        except bonjour_maison.Injoignable as error:
+            base.log(f"Maison : {error}")
+            dit = "Je n'arrive pas à joindre la maison."
+        except Exception as error:
+            base.log(f"Maison en erreur : {error!r}")
+            dit = "Désolé, je n'ai pas pu le faire."
+        self.voix = {**self.voix, "reponse": dit}
+        self.dire(dit)
+
     def rappeler(self, session, ident):
         with self.verrou:
             instant = int(time.time() + float(self.config.get("rappel_minutes", 9)) * 60)
@@ -433,6 +502,10 @@ class Reveils:
     def connecte(self):
         return self.session is not None and time.time() - self.session.vu < 20
 
+    def capacites(self):
+        """Ce que ce serveur sait faire : la page commune de rebonjour cache le reste."""
+        return CAPACITES + (["telephone"] if self.maison.jeton else [])
+
     def etat(self):
         with self.verrou:
             maintenant = time.time()
@@ -440,8 +513,14 @@ class Reveils:
                 a for a in self.extra if a["timestamp"] > maintenant]
             recentes = [d for d in self.decisions.values() if d["normal"] > maintenant - 43200]
             return {"version": self.version(), "voix": self.voix, "mot": self.mot,
+                    "capacites": self.capacites(), "ordres": self.maison.phrases_connues(),
                     "radio": self.radio.etat(), "lecture": self.radio.lecture(),
                     "decision": max(recentes, key=lambda d: d["normal"])["texte"] if recentes else "",
+                    "vacances": bonjour_vacances.a_venir(dt.date.fromtimestamp(maintenant)),
+                    "vacances_verifiees": bonjour_vacances.suivi().get("verifie"),
+                    "vacances_region": bonjour_vacances.region(),
+                    "vacances_regions": list(bonjour_vacances.REGIONS.items()),
+                    "voiture": bool(bonjour_voiture.cle()),
                     "agendas": self.agendas.noms(), "connecte": self.connecte(), "config": self.config,
                     "stations": [[cle, s[0]] for cle, s in bonjour_radio.STATIONS.items()],
                     "sonneries": [self.decrire(a) for a in sorted(liste, key=lambda a: a["timestamp"])],
@@ -449,10 +528,10 @@ class Reveils:
 
     def decrire(self, a):
         """Une sonnerie prevue, pour la page : son alarme, sa date normale, et si le reveil l'a recue."""
-        morceaux = a["id"].removesuffix("-meteo").rsplit("-", 2)
-        connue = len(morceaux) == 3 and any(r["nom"] == morceaux[0] for r in self.config["reveils"])
-        return {"nom": morceaux[0] if connue else None, "instant": a["timestamp"],
-                "date": dt.date.fromtimestamp(int(morceaux[1])).isoformat() if connue else None,
+        m = IDENT.fullmatch(a["id"])
+        connue = bool(m) and any(r["nom"] == m.group(1) for r in self.config["reveils"])
+        return {"nom": m.group(1) if connue else None, "instant": a["timestamp"],
+                "date": dt.date.fromtimestamp(int(m.group(2))).isoformat() if connue else None,
                 "envoyee": any(e["id"] == a["id"] for e in self.envoyees)}
 
     def version(self):
@@ -469,6 +548,8 @@ class Reveils:
         bonjour_meteo.verifier(config.get("annonce", {}))
         bonjour_radio.reglages(config)
         bonjour_affichage.reglages(config)
+        if any(j not in JOURS for j in config.get("silence", [])):
+            raise ValueError("jour inconnu")
         volume = lire_volumes(config)
         with self.verrou:
             ancien = lire_volumes(self.config)
@@ -482,6 +563,12 @@ class Reveils:
                 if volume != ancien:
                     self.lancer(self.volume_repos)
                 self.surveiller_affichage(tout_de_suite=True)
+
+    def actualiser_vacances(self):
+        """Le calendrier a change sur la page : les sonneries et la fin de la nuit aussi."""
+        with self.verrou:
+            self.envoyer()
+            self.surveiller_affichage(tout_de_suite=True)
 
     def exiger_connexion(self):
         if not self.connecte():
@@ -522,10 +609,13 @@ class Reveils:
             texte = f"{texte} {self.agendas.phrase(base.log)}".strip()
         except Exception as error:  # l'heure et la meteo passent avant tout
             base.log(f"Agenda ignore : {type(error).__name__}")
-        return texte, ecran
+        return f"{texte} {self.train.pour_annonce()} {self.voiture.pour_annonce()}".strip(), ecran
 
     def apres_arret(self):
         """Annonce, journal puis radio apres l'arret d'une alarme, une seule fois par minute."""
+        if self.matin_silencieux(time.time()):
+            base.log("Matin silencieux : rien apres l'alarme")
+            return
         with self.verrou:
             annonce = self.config.get("annonce", {}).get("active")
             choix = bonjour_radio.reglages(self.config)
@@ -625,10 +715,9 @@ class Reveils:
                 self.extra.remove(cible)
                 self.envoyer()
                 return cible["timestamp"], False
-            config = self.copie_config()
+            config, m = self.copie_config(), IDENT.fullmatch(cible["id"])
             for reveil, son, normal in occurrences(config, maintenant):
-                if cible["id"] in (f"{reveil['nom']}-{normal}-{son}",
-                                   f"{reveil['nom']}-{normal}-{son}-meteo"):
+                if m and m.groups() == (reveil["nom"], str(normal), str(son)):
                     repetee = "date" not in reveil
                     if repetee:
                         hier = (dt.date.today() - dt.timedelta(days=1)).isoformat()
@@ -694,6 +783,8 @@ class Reveils:
                     continue
                 effet = reveil["condition"]["effet"]
                 limite = normal + (min(0, effet * 60) if effet != "annuler" else 0)
+                if reveil.get("voiture"):  # decider avant que la route puisse avancer l'alarme
+                    limite -= bonjour_voiture.MAXIMUM * 60
                 if limite - AVANCE <= maintenant < limite - 30:
                     a_voir.append((reveil, normal, limite))
         for reveil, normal, limite in a_voir:
@@ -708,16 +799,66 @@ class Reveils:
                 if time.time() > limite - 15 or not self.connecte():
                     continue
                 texte = f"{self.effet_en_clair(condition, normal, remplie)} ({raison})"
-                self.decisions = {c: d for c, d in self.decisions.items()
-                                  if d["normal"] > maintenant - 2 * 86400}
-                self.decisions[cle_decision(reveil, normal)] = {
-                    "normal": normal, "remplie": remplie, "texte": texte}
-                with open(DECISIONS + ".tmp", "w", encoding="utf-8") as handle:
-                    json.dump(self.decisions, handle, ensure_ascii=False)
-                os.replace(DECISIONS + ".tmp", DECISIONS)
+                self.garder_decision(cle_decision(reveil, normal), {
+                    "normal": normal, "remplie": remplie, "texte": texte})
                 base.log(f"Condition meteo : {texte}")
                 if remplie:
                     self.envoyer()
+
+    def garder_decision(self, cle, decision):
+        self.decisions = {c: d for c, d in self.decisions.items()
+                          if d["normal"] > time.time() - 2 * 86400}
+        self.decisions[cle] = decision
+        with open(DECISIONS + ".tmp", "w", encoding="utf-8") as handle:
+            json.dump(self.decisions, handle, ensure_ascii=False)
+        os.replace(DECISIONS + ".tmp", DECISIONS)
+
+    # Trajet du matin (voir bonjour_train et bonjour_voiture)
+
+    def trajets_du_jour(self, jour, moyen="train"):
+        """{(jour, gare, destination, heure): (trajet, alarmes)}, sans le decalage du trajet."""
+        debut, trouves = dt.datetime.combine(jour, dt.time()).timestamp(), {}
+        with self.verrou:
+            autres = {c: d for c, d in self.decisions.items() if "alarmes" not in d}
+            for reveil in self.config["reveils"]:
+                train = reveil.get(moyen)
+                if not train:
+                    continue
+                fin = bonjour_train.depart_prevu(train, jour)
+                alarmes = [a for a in calculer({"reveils": [reveil]}, debut - 1, autres)
+                           if debut <= a["timestamp"] < fin]
+                if alarmes:
+                    cle = (jour, train["gare"], train["destination"], train["heure"])
+                    trouves.setdefault(cle, (train, []))[1].extend(alarmes)
+        return trouves
+
+    def prevenir_vacances(self, titre, texte):
+        try:
+            self.maison.notifier(titre, texte, discret=True, sujet="Vacances")
+        except Exception as error:
+            base.log(f"Vacances : telephone non prevenu ({error})")
+
+    def matin_silencieux(self, instant):
+        """Matins ou le reveil ne dit rien apres l'alarme (reglage `silence`)."""
+        quand = dt.datetime.fromtimestamp(instant)
+        return quand.hour < 12 and JOURS[quand.weekday()] in self.config.get("silence", [])
+
+    def decalage_train(self, cle):
+        return self.decisions.get(cle, {}).get("decalage", 0)
+
+    def decaler_train(self, cle, prevu, alarmes, secondes, texte):
+        with self.verrou:
+            self.garder_decision(cle, {
+                "normal": prevu, "remplie": bool(secondes), "texte": texte, "alarmes": alarmes,
+                "decalage": secondes})
+            base.log(f"Trajet, alarme : {texte}")
+            self.envoyer()
+
+    def leve_depuis(self, sonnerie):
+        """Secondes depuis l'arret de l'alarme du matin, ou -1 si elle n'est pas arretee."""
+        if self.dernier_arret < sonnerie or self.sonnerie_en_cours():
+            return -1
+        return time.time() - self.dernier_arret
 
     @staticmethod
     def effet_en_clair(condition, normal, remplie):
@@ -753,6 +894,7 @@ class Reveils:
             time.sleep(5)
             try:
                 self.surveiller_radio()
+                self.surveiller_volume()
                 self.surveiller_affichage()
                 self.examiner_conditions()
                 with self.verrou:
@@ -853,7 +995,8 @@ if __name__ == "__main__":
     options = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     options.add_argument("--essai", type=float, metavar="MINUTES")
     options.add_argument("--web", default="127.0.0.1", metavar="ADRESSE")
-    options.add_argument("--port-web", type=int, default=8080)
+    options.add_argument("--port-web", type=int, nargs="+", default=[8080])
+    options.add_argument("--nom", nargs="+", default=[], help="noms de domaine permis pour la page")
     options.add_argument("--port-radio", type=int, default=8081)
     choix, reste = options.parse_known_args()
     sys.argv[1:] = reste
@@ -861,12 +1004,18 @@ if __name__ == "__main__":
         moment = int(time.time() + choix.essai * 60)
         REVEILS.extra.append(alarme(f"essai-{moment}", moment))
     threading.Thread(target=REVEILS.surveiller, daemon=True).start()
+    threading.Thread(target=REVEILS.maison.surveiller, daemon=True).start()
+    threading.Thread(target=REVEILS.train.surveiller, daemon=True).start()
+    threading.Thread(target=REVEILS.voiture.surveiller, daemon=True).start()
+    threading.Thread(target=bonjour_vacances.surveiller, args=(base.log, REVEILS.prevenir_vacances),
+                     daemon=True).start()
     base.JOURNAL = os.devnull  # remplace par base.main()
     REVEILS.relire()
     try:
-        bonjour_web.demarrer(REVEILS, choix.web, choix.port_web,
-                             lambda message: print(message, flush=True))
         REVEILS.radio.demarrer(choix.port_radio)
+        bonjour_web.NOMS.update(nom.lower() for nom in choix.nom)
+        for port in choix.port_web:  # le plus sur d'abord : un port occupe arrete la boucle
+            bonjour_web.demarrer(REVEILS, choix.web, port, lambda message: print(message, flush=True))
     except OSError as error:
         print(f"Page web ou radio indisponible ({error}), les alarmes continuent.")
     try:

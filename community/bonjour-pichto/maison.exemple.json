@@ -1,0 +1,9 @@
+{
+  "home_assistant": "http://127.0.0.1:8123",
+  "telephone": "",
+  "modele": "",
+  "appareils": [
+    {"id": "chauffage", "nom": "le chauffage du bureau", "entite": "climate.bureau", "min": 5, "max": 23, "arret_minutes": 120, "mots": ["chauffage"]},
+    {"id": "lampe", "nom": "la lampe du salon", "entite": "switch.lampe_salon", "mots": ["lampe", "lampes"]}
+  ]
+}

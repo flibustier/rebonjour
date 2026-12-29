@@ -3,22 +3,35 @@
 
 Pas de mot de passe : a garder sur le reseau de la maison, jamais sur Internet.
 """
+import datetime as dt
 import json
 import os
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+import bonjour_maison
 import bonjour_meteo
 import bonjour_radio
+import bonjour_train
+import bonjour_vacances
+import bonjour_voiture
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 # La page est commune au depot (dossier web/). Une fois installe, elle est copiee a cote des programmes.
 PAGE = next((p for p in (os.path.join(ICI, "bonjour_web.html"), os.path.join(ICI, "..", "..", "web", "index.html"))
              if os.path.exists(p)), "bonjour_web.html")
 # Adresse IP, nom simple ou nom .local : bloque les sites qui viseraient cette page.
-HOTE = re.compile(r"^(\d+\.\d+\.\d+\.\d+|[A-Za-z0-9-]+(\.local)?)(:\d+)?$")
+HOTE = re.compile(r"^(\d+\.\d+\.\d+\.\d+|[A-Za-z0-9-]+(\.(local|lan|home\.arpa|internal))?)(:\d+)?$")
+
+NOMS = set()  # autres noms permis, donnes par --nom
+
+
+def nom_permis(hote):
+    """Un site exterieur ne doit pas atteindre la page en faisant pointer son nom vers ce serveur."""
+    return bool(HOTE.match(hote)) or re.sub(r":\d+$", "", hote).lower() in NOMS
 
 
 def demarrer(reveils, adresse, port, journal):
@@ -42,7 +55,7 @@ def demarrer(reveils, adresse, port, journal):
             self.wfile.write(corps)
 
         def hote_permis(self):
-            if HOTE.match(self.headers.get("Host", "")):
+            if nom_permis(self.headers.get("Host", "")):
                 return True
             self.repondre(403, {"erreur": "Adresse non autorisée"})
             return False
@@ -104,6 +117,8 @@ def demarrer(reveils, adresse, port, journal):
                 elif self.path == "/api/voix":
                     reveils.exiger_connexion()
                     reveils.lancer(reveils.ecouter, str(donnees["texte"])[:300])
+                elif self.path == "/api/oublier":
+                    reveils.maison.oublier_phrase(str(donnees["phrase"]))
                 elif self.path == "/api/meteo":
                     reveils.montrer_meteo()
                 elif self.path == "/api/radio":
@@ -117,6 +132,32 @@ def demarrer(reveils, adresse, port, journal):
                     self.repondre(200, {**reveils.etat(),
                                         "message": reveils.essayer_condition(donnees["nom"])})
                     return
+                elif self.path == "/api/voiture":
+                    trajet = {"gare": str(donnees["gare"])[:100], "destination": str(donnees["destination"])[:100],
+                              "heure": donnees["heure"]}
+                    bonjour_voiture.verifier({"heure": "", "voiture": trajet})
+                    try:
+                        duree = bonjour_voiture.comparer(trajet, dt.date.fromisoformat(donnees["jour"]), time.time())
+                    except OSError as error:
+                        raise ConnectionError(f"Google Maps ne répond pas : {error}")
+                    self.repondre(200, duree)
+                    return
+                elif self.path == "/api/trains":
+                    try:
+                        trains = bonjour_train.proposer(str(donnees["gare"])[:100], str(donnees["destination"])[:100],
+                                                        dt.date.fromisoformat(donnees["jour"]), donnees["heure"])
+                    except OSError:
+                        raise ConnectionError("L'horaire des trains ne répond pas")
+                    self.repondre(200, {"trains": trains})
+                    return
+                elif self.path == "/api/vacances":
+                    bonjour_vacances.choisir(str(donnees["region"]), time.time(), journal)
+                    reveils.actualiser_vacances()
+                elif self.path == "/api/telephone":
+                    try:
+                        reveils.maison.notifier("Essai du réveil", "Les alertes de trajet arriveront ici.")
+                    except bonjour_maison.Injoignable as error:
+                        raise ConnectionError(f"Notification impossible : {error}")
                 elif self.path == "/api/annonce":
                     reveils.annoncer()
                 else:
