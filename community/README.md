@@ -2,7 +2,7 @@
 
 Servers, web pages and scripts made by owners of the clock. Each one has its own folder, and its author decides what goes in it.
 
-- [`bonjour-pichto/`](bonjour-pichto/): a server and a settings page in French, with weather, calendar, radio and voice commands. Python, no dependency. By pichto.
+- [`bonjour-pichto/`](bonjour-pichto/): a server and a settings page in French, with weather, commute, school holidays, calendar, radio and voice commands. Python, no dependency except for the optional home orders. By pichto.
 
 ## Add yours
 

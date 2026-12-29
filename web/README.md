@@ -56,14 +56,19 @@ The page calls these addresses. `?reveil=<id>` is added when the server gives a 
 | `POST /api/radio` | `{"jouer", "station"}` | Play or stop |
 | `POST /api/essai` | `{"son"}` | Ring in 20 s with this sound, or in 1 min without |
 | `POST /api/mot` | `{"commencer"}` | Learn the wake word, or cancel |
+| `POST /api/trains` | `{"gare", "destination", "jour", "heure"}` | Journeys after this time. Answers `{"trains": [{"depart", "arrivee", "gare", "destination", "a_pied", "changements", "marche", "arret"}]}` |
+| `POST /api/voiture` | the same | Travel time by car. Answers `{"minutes", "habituelle", "km", "via", "douteux"}` |
+| `POST /api/telephone` | `{}` | Send a test alert to the phone |
+| `POST /api/vacances` | `{"region"}` | Change the holiday calendar; empty for none |
+| `POST /api/oublier` | `{"phrase"}` | Forget a learned order |
 | `POST /api/voix` | `{"texte"}` | As if the sentence had been said |
 | `GET /logo/<station>` | | Picture of a station |
 
 An error is `{"erreur": "…"}`, shown as it is. Requests carry `X-Reveil: 1`: refuse them without it, so that another website cannot send them.
 
-**State:** `connecte`, `version`, `config`, `sonneries` (next rings: `nom`, `instant`, `date`, `envoyee`), `stations` (`[[id, name]]`), `lecture` (radio playing: `station`, `nom`, `entendue`, `fin`), `mot` (true, false or null), `voix`, `decision`, `agendas`. Optional: `reveil` and `reveils` (the clocks), `mes_radios` (radios added from the page), `phrases` (examples to say), `capacites`.
+**State:** `connecte`, `version`, `config`, `sonneries` (next rings: `nom`, `instant`, `date`, `envoyee`), `stations` (`[[id, name]]`), `lecture` (radio playing: `station`, `nom`, `entendue`, `fin`), `mot` (true, false or null), `voix`, `decision`, `agendas`. Optional: `reveil` and `reveils` (the clocks), `mes_radios` (radios added from the page), `phrases` (examples to say), `ordres` (learned orders: `[[key, sentence, effect]]`), `vacances` (`[[first day, back to school, name]]`), `vacances_region`, `vacances_regions` (`[[id, name]]`), `vacances_verifiees` (time of the last check), `voiture` (false when the key for travel times is missing), `capacites`.
 
-**Config:** `reveils` (alarms: `nom`, `actif`, `heure`, `jours` or `date`, `son` 1 to 8, `radio`, `sauf`, `condition`), `volume`, `affichage`, `radio`, `annonce`, `rappel_minutes`.
+**Config:** `reveils` (alarms: `nom`, `actif`, `heure`, `jours` or `date`, `son` 1 to 8, `radio`, `sauf`, `condition`, `hors_vacances`, and `train` or `voiture`: `gare`, `destination`, `heure`), `volume`, `affichage`, `radio`, `annonce`, `silence` (days without a routine after the alarm), `rappel_minutes`.
 
 **`capacites`:** without it, the page shows everything except the names below the table.
 
@@ -81,8 +86,13 @@ An error is `{"erreur": "…"}`, shown as it is. Requests carry `X-Reveil: 1`: r
 | `alarme-radio` | Radios as alarm sounds |
 | `radio-defaut` | Default radio |
 | `ajout-radio` | The `+` tile |
+| `train`, `voiture` | An alarm that follows a journey by public transport, or by car |
+| `vacances` | Alarms that stay silent during school holidays, and the choice of the calendar |
+| `silence` | Mornings without a routine |
+| `telephone` | The button for a test alert, in the journey of an alarm |
+| `ordres` | Orders learned by the server, with « Oublier » |
 
-`alarme-radio`, `radio-defaut`, `ajout-radio` and `agenda-maison` only appear when they are listed.
+`alarme-radio`, `radio-defaut`, `ajout-radio`, `agenda-maison` and the last five lines of the table only appear when they are listed.
 
 ## Tests
 

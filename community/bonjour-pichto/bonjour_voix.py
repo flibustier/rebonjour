@@ -1,5 +1,6 @@
 # Copyright (C) 2026 pichto. SPDX-License-Identifier: AGPL-3.0-only
-"""Comprend les phrases transcrites par le reveil. Tout se passe ici, sans service externe."""
+"""Comprend les phrases transcrites par le reveil, sans service externe.
+Les ordres pour la maison et les phrases inconnues partent vers bonjour_maison, si elle est reliee."""
 import datetime as dt
 import random
 import re
@@ -7,6 +8,7 @@ import time
 import unicodedata
 
 import bonjour_radio
+import bonjour_train
 from bonjour_meteo import SEMAINE, ecran, heure_parlee
 
 MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre",
@@ -222,9 +224,18 @@ def traiter(phrase, r, maintenant=None):
     if re.search(r"\b(reveille|reveiller|reveillez)\b", t) or (
             alarme and (lire_heure(t) or re.search(r"\bdans (une|\d)", t))):
         try:
-            champs, confirmation = preparer_alarme(t, maintenant)
+            avant, du_train, apres = (re.split(r"( (?:pour )?(?:mon|le|du) train\b)", t, maxsplit=1) + ["", ""])[:3]
+            champs, confirmation = preparer_alarme(avant, maintenant)
+            habituel = next((x["train"] for x in reversed(r.config["reveils"]) if x.get("train")), None)
+            if du_train and habituel:
+                precise = lire_heure(apres)
+                train = {**habituel, **({"heure": "%02d:%02d" % precise} if precise else {})}
+                bonjour_train.verifier({**champs, "train": train})
+                champs["train"] = train
+                confirmation += f" Je surveille le train de {heure_parlee(*map(int, train['heure'].split(':')))}."
         except ValueError as error:
-            return str(error), None, None
+            dit = str(error)
+            return dit[0].upper() + dit[1:], None, None
         r.ajouter_alarme(champs)
         return confirmation, None, None
     # Surprises d'origine, dont le son est deja dans le reveil (trouvees par flibustier).
@@ -235,6 +246,8 @@ def traiter(phrase, r, maintenant=None):
     if IMPOLI.search(t):
         r.arreter_radio()
         return replique("impoli"), None, None
+    if r.maison.concerne(t) or r.maison.suite(t, maintenant):  # avant « eteins », « temperature » ou « programme »
+        return "", None, lambda: r.demander_maison(phrase)
     if re.search(r"\b(stop|arrete|arreter|coupe|couper|eteins|silence|chut)\b|"
                  r"\bfermer? (la radio|le journal|la musique)\b", t):
         r.arreter_radio()
@@ -243,6 +256,11 @@ def traiter(phrase, r, maintenant=None):
         monter = bool(re.search(r"\bplus fort\b|\bmoins bas\b|\b(monte|augmente)\b", t))
         nom, niveau = r.changer_volume(1 if monter else -1)
         return ("" if nom == "radio" else f"Volume {niveau + 1} sur 8."), None, None
+    if re.search(r"\b(mon|le|prochain) train\b", t) and any(x.get("train") for x in r.config["reveils"]):
+        return r.train.repondre(maintenant), None, None
+    if (re.search(r"\b(bouchons?|trafic|circulation|embouteillages?|route)\b", t)
+            and any(x.get("voiture") for x in r.config["reveils"])):
+        return r.voiture.repondre(maintenant), None, None
     if re.search(r"\b(rendez vous|agenda|programme|calendrier|qu ai je|quoi de prevu)\b", t):
         if not r.agendas.liste:
             return "Aucun agenda n'est relié. Ajoutez-le sur la page de réglage.", None, None
@@ -284,4 +302,6 @@ def traiter(phrase, r, maintenant=None):
             return replique(genre), None, None
     if re.search(r"\b(aide|aide moi|que sais tu|que peux tu)\b", t):
         return AIDE, None, None
+    if r.maison.prete():
+        return "", None, lambda: r.demander_maison(phrase)
     return "", None, r.pas_compris
