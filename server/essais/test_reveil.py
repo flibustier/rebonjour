@@ -110,7 +110,9 @@ class Connexion(Essai):
 
     def test_actions_dangereuses(self):
         r = self.reveil()
-        for mauvais in ({"action": 99300}, {"action": 80100, "routine": [{"action": 79020}]}, [], {"action": 99302}):
+        for mauvais in ({"action": 99300}, {"action": 80100, "routine": [{"action": 79020}]}, [], {"action": 99302},
+                        {"action": 79012}, {"action": "99300"}, {"action": 99300.5}, {"action": 99300 + 2 ** 32}, {"action": True},
+                        {"action": 79001, "luminosity": 50}, {"action": 80100, "routine": [{"action": "79020"}]}):
             self.assertEqual(self.serveur.appeler("/response", mauvais)[0], 400, mauvais)
         self.assertNotIn(99300, r.actions())
         self.assertEqual(http(self.serveur.api + "/say", b'{"text":"x"}', Content_Type="text/plain")[0], 400)
@@ -170,6 +172,7 @@ class Alarmes(Essai):
         self.assertAlmostEqual(rappel["timestamp"], time.time() + 9 * 60, delta=3)
         self.assertEqual(rappel["default_sound"], "sound_6")
         # Un redémarrage du serveur ne perd pas le rappel.
+        attendre(lambda: rappel["timestamp"] in [s["instant"] for s in self.serveur.sur_la_page("etat")[1]["sonneries"]])
         r.partir()
         self.serveur.arreter()
         self.serveur.demarrer()
@@ -197,23 +200,48 @@ class Alarmes(Essai):
         self.serveur.demarrer()
         self.assertEqual(self.serveur.sur_la_page("etat")[1]["config"]["reveils"], [SEMAINE])
 
-    def test_fichier_abime(self):
-        self.serveur.config(reveils=[SEMAINE])
+    def abimer(self, texte, copie):
+        """Arrête le serveur, abîme les réglages (None : les efface), et le relance. Le réveil se reconnecte."""
         self.serveur.arreter()
         chemin = os.path.join(self.serveur.conf["data"], "TEST", "reveils.json")
-        with open(chemin, "w") as f:
-            f.write("{oups")
+        if not copie:
+            os.remove(chemin + ".bon")
+        if texte is None:
+            os.remove(chemin)
+        else:
+            with open(chemin, "w") as f:
+                f.write(texte)
         self.serveur.demarrer()
-        self.assertIn("reveils.json ignoré", self.serveur.journal())
         r = FauxReveil(self.serveur, "TEST")
         self.addCleanup(r.partir)
         r.attendre(79001)
         time.sleep(3)
-        self.assertEqual(r.actions(), [79001])  # surtout pas une liste vide : le réveil garde ses alarmes
+        return r, chemin
+
+    def test_fichier_abime(self):
+        """La copie des derniers bons réglages prend la suite."""
         self.serveur.config(reveils=[SEMAINE])
-        self.assertTrue(r.attendre(100)["alarms"])
+        for texte in ("{oups", None):
+            r, chemin = self.abimer(texte, copie=True)
+            self.assertTrue(r.attendre(100)["alarms"], texte)
+            self.assertEqual(self.serveur.sur_la_page("etat")[1]["config"]["reveils"], [SEMAINE])
+            r.partir()
         with open(chemin + ".illisible") as f:
-            self.assertEqual(f.read(), "{oups")
+            self.assertEqual(f.read(), "{oups")  # à réparer à la main, si besoin
+
+    def test_aucun_reglage_lisible(self):
+        """Sans copie, surtout pas de liste vide : le réveil garde ses alarmes."""
+        self.serveur.config(reveils=[SEMAINE])
+        self.reveil().partir()
+        for texte in ("{oups", None):
+            r, _ = self.abimer(texte, copie=False)
+            self.assertFalse({100, 103} & set(r.actions()), texte)
+            self.serveur.sur_la_page("essai", {"son": 2})
+            self.assertEqual(len(r.attendre(99)["alarms"]), 1)  # un essai ou un minuteur s'ajoute
+            self.assertFalse({100, 103} & set(r.actions()))
+            self.serveur.config(reveils=[SEMAINE])  # réparé depuis la page
+            self.assertTrue(r.attendre(100)["alarms"])
+            r.partir()
 
 
 class ApiLocale(Essai):

@@ -77,6 +77,7 @@ data/
 ├── radios.json, images/       radios ajoutées sur la page
 └── <numéro de série>/         un dossier par réveil
     ├── reveils.json           ses réglages. Peut se modifier à la main
+    ├── reveils.json.bon       copie des derniers bons, reprise si l'autre est abîmé
     ├── agenda.json            ses agendas (liens secrets)
     └── sonneries.json, decisions.json, mot.json
 ```

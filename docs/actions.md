@@ -233,3 +233,6 @@ The screen always says "OK BONJOUR", but another phrase works: my clock answers 
 | **`99300`** | Resets the clock: Wi-Fi settings and voice print erased |
 | **`99301`**, **`99302`** | Change to another server, **and erase the Wi-Fi settings** |
 | **`79020`** | Opens the setup network and leaves your Wi-Fi |
+| **`79012`** | Deletes the voice print: the wake word stops working |
+
+If your server filters them, only accept whole numbers. The app also reads `"99300"`, `99300.5` or a number that is too big, and turns them into `99300` (📖).

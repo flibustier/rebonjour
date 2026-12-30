@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import shutil
 import threading
 import time
 from types import SimpleNamespace
@@ -30,7 +31,7 @@ class Reveil:
         self.capteur = None           # température et humidité, quand le réveil les donne
         self.a_synchroniser = self.attendue = False  # attendue : quelqu'un vient de changer une alarme
         self.config, self.date_config = {"reveils": []}, None
-        self.lisible = True           # faux si reveils.json est abîmé au démarrage
+        self.lisible = True           # faux si aucun réglage n'a pu être lu alors que le réveil en garde
         garde = lire(self.fichier("sonneries.json"), {})
         self.dernier_arret = garde.get("arret", 0)  # dernière alarme arrêtée pour de bon
         self.envoyees = [sonneries.Sonnerie(*s) for s in garde.get("envoyees", [])]  # ce que le réveil connaît
@@ -47,11 +48,17 @@ class Reveil:
                 continue
             self.fonctions.append(fonction)
             setattr(self.f, fonction.nom, fonction)
-        self.relire()
-        self.lisible = self.date_config is None or self.config_lue
+        self.premiere_lecture()
 
     def fichier(self, nom):
         return os.path.join(self.dossier, nom)
+
+    def garder(self, nom, contenu):
+        """Un disque plein ne doit pas empêcher de sonner, ni de s'arrêter."""
+        try:
+            ecrire(self.fichier(nom), contenu)
+        except OSError as erreur:
+            self.journal(f"ERREUR : {nom} n'est pas enregistré ({erreur})")
 
     def journal(self, message):
         journal(f"{self.nom} : {message}" if len(self.serveur.reveils) > 1 else message)
@@ -98,6 +105,38 @@ class Reveil:
             for alarme in config["reveils"]:
                 f.verifier_alarme(alarme)
 
+    def lire_config(self, nom):
+        """Les réglages d'un fichier, ou None s'ils sont absents ou mauvais."""
+        try:
+            with open(self.fichier(nom), encoding="utf-8") as f:
+                config = json.load(f)
+            self.verifier(config)
+            return config
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
+            self.journal(f"ATTENTION : {nom} ignoré ({erreur!r})")
+            return None
+
+    def premiere_lecture(self):
+        """Un fichier abîmé ou absent est remplacé par la copie du dernier bon. Sans elle, on ne touche pas aux
+        alarmes que le réveil garde encore : une liste vide les effacerait."""
+        if self.relire():
+            return
+        chemin = self.fichier("reveils.json")
+        abime = os.path.exists(chemin)
+        copie = self.lire_config("reveils.json.bon")
+        if copie is None:
+            maintenant = time.time()
+            self.lisible = not abime and not any(s.nom and s.instant > maintenant for s in self.envoyees)
+            if not self.lisible:
+                self.journal("ATTENTION : aucun réglage lu, les alarmes du réveil ne sont pas touchées")
+            return
+        self.config = copie
+        self.journal("ATTENTION : derniers bons réglages repris")
+        if abime:  # la page va le remplacer : il contient peut-être une modification faite à la main
+            shutil.copyfile(chemin, chemin + ".illisible")
+
     def relire(self):
         """Recharge le fichier s'il a changé. En cas d'erreur, garde les anciens réglages."""
         chemin = self.fichier("reveils.json")
@@ -107,15 +146,12 @@ class Reveil:
             return False
         if date == self.date_config:
             return False
-        self.date_config, self.config_lue = date, False
-        try:
-            with open(chemin, encoding="utf-8") as f:
-                config = json.load(f)
-            self.verifier(config)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as erreur:
-            self.journal(f"ATTENTION : reveils.json ignoré, anciens réglages gardés ({erreur!r})")
+        self.date_config = date
+        config = self.lire_config("reveils.json")
+        if config is None:
             return False
-        self.config, self.config_lue, self.lisible = config, True, True
+        self.config, self.lisible = config, True
+        self.garder("reveils.json.bon", config)
         return True
 
     def version(self):
@@ -132,10 +168,12 @@ class Reveil:
             if any(a not in ancienne["reveils"] and a.get("actif", True) and "date" in a
                    and f"{a['date']}T{a['heure']}" <= maintenant for a in config["reveils"]):
                 raise ValueError("cette date et cette heure sont déjà passées")
-            if not self.lisible:  # à réparer à la main, si besoin
-                os.replace(self.fichier("reveils.json"), self.fichier("reveils.json.illisible"))
-                self.lisible = True
+            if not self.lisible:
+                if os.path.exists(self.fichier("reveils.json")):  # à réparer à la main, si besoin
+                    os.replace(self.fichier("reveils.json"), self.fichier("reveils.json.illisible"))
+                self.lisible = self.a_synchroniser = True  # et on renvoie tout
             ecrire(self.fichier("reveils.json"), config)
+            self.garder("reveils.json.bon", config)
             self.config, self.date_config = config, os.stat(self.fichier("reveils.json")).st_mtime_ns
             self.envoyer()
             self.son.volumes_changes(lire_volumes(ancienne))
@@ -165,12 +203,18 @@ class Reveil:
         with self.verrou:
             maintenant = time.time()
             a_refaire, self.a_synchroniser = self.a_synchroniser, True  # jusqu'à preuve du contraire
-            if not self.lisible:
-                return  # une liste vide effacerait les alarmes que le réveil garde encore
             if not self.connecte() or self.son.en_routine():
                 self.attendue = self.attendue or not auto
                 return
             self.extra = [s for s in self.extra if s.instant > maintenant]
+            if not self.lisible:  # seulement ajouter : un essai, un minuteur
+                neuves = [s for s in self.extra if s not in self.envoyees]
+                if neuves:
+                    self.repondre({"action": AJOUTER, "alarms": [self.pour_le_reveil(s) for s in neuves]})
+                    self.envoyees += neuves
+                    self.garder_sonneries()
+                self.a_synchroniser = self.attendue = False
+                return
             liste = self.prevues(maintenant)
             if auto and liste and liste[0].instant - maintenant < 10:
                 return  # ça va sonner : on ne touche à rien
@@ -191,7 +235,7 @@ class Reveil:
             self.journal(f"Alarmes envoyées : {len(liste)}")
 
     def garder_sonneries(self):
-        ecrire(self.fichier("sonneries.json"), {"envoyees": self.envoyees, "extra": self.extra, "arret": self.dernier_arret})
+        self.garder("sonneries.json", {"envoyees": self.envoyees, "extra": self.extra, "arret": self.dernier_arret})
 
     def ajouter_extra(self, sonnerie):
         with self.verrou:
@@ -228,7 +272,7 @@ class Reveil:
             limite = time.time() - 2 * 86400
             self.decisions = {c: d for c, d in self.decisions.items() if d["normal"] > limite}
             self.decisions[cle] = decision
-            ecrire(self.fichier("decisions.json"), self.decisions)
+            self.garder("decisions.json", self.decisions)
             self.journal(decision["texte"])
             self.envoyer()
 
