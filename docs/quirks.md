@@ -12,6 +12,8 @@ The small icon at the bottom is a crossed-out **bell**: no alarm is set.
 
 ## Alarms
 
+**The sound starts low.** Whatever the volume, a built-in sound starts at the minimum and climbs step by step. The clock restores the volume when the alarm is stopped ✅.
+
 **Snooze needs an answer.** While connected, a short press only sends `SNOOZE`, and the clock keeps ringing until it gets action `120`. Offline, it snoozes for 5 minutes by itself.
 
 **A sync can erase a snooze.** Action `100` replaces everything, including a snooze made while the server was away. After a reconnection, wait 10 minutes after the last ring before you send it.
@@ -29,6 +31,10 @@ The best protection is a radio address that always answers. The server in this r
 ## The radio right after a start
 
 When the app has just restarted, a radio may not play: its player is not ready yet, and the app only writes an error in its log. I saw it after killing the app, and once in the first minutes after a restart of the clock. A few minutes later, it worked.
+
+## The clock can wake itself up
+
+The wake word is sometimes detected in the clock's own voice. Seen once ✅, during the morning routine: the microphone opened, and the routine stopped there. The clock sends `TRIGGER_WORD_DETECT`, then `TRIGGER_WORD_TIMEOUT` when nobody speaks. The server here then moves on to the radio.
 
 ## The wake word can disappear
 
