@@ -16,6 +16,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import sys
 import threading
 import time
@@ -40,7 +41,7 @@ FICHIER = os.environ.get("REVEILS_JSON") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "reveils.json")
 HORIZON = 7        # jours d'alarmes envoyes d'avance
 CALME = 15 * 60    # pas de mise a jour automatique juste apres une sonnerie
-REMPLACER, ANNULER, RAPPEL = 100, 103, 120
+AJOUTER, REMPLACER, ANNULER, RAPPEL = 99, 100, 103, 120
 # Le reveil n'a qu'un volume : minimum (1 sur 15), puis des crans de 2. Niveaux de 0 a 7.
 VOLUME_MINIMUM, VOLUME_PLUS = 78024, 78020
 VOLUME_AVANCE = 120  # secondes : laisse le temps de recommencer apres une coupure du Wi-Fi
@@ -125,6 +126,15 @@ def calculer(config, maintenant, decisions=None):
     return sorted(trouve.values(), key=lambda a: a["timestamp"])
 
 
+def ecrire(chemin, texte):
+    """En entier ou pas du tout, meme si le courant est coupe pendant l'ecriture."""
+    with open(chemin + ".tmp", "w", encoding="utf-8") as handle:
+        handle.write(texte)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(chemin + ".tmp", chemin)
+
+
 def alarme(ident, instant, son=1):
     return {"id": ident, "timestamp": instant, "hasCondition": False,
             "default_sound": f"sound_{son}"}
@@ -150,6 +160,7 @@ class Reveils:
         self.dernier_arret = 0  # derniere alarme arretee pour de bon
         self.config = {"reveils": []}
         self.date_fichier = None
+        self.charge = False  # tant qu'aucun reglage n'a ete lu, on n'efface rien dans le reveil
         self.extra = []      # essai et rappels
         self.envoyees = []
         self.derniere_annonce = 0
@@ -170,14 +181,33 @@ class Reveils:
         self.session = None  # derniere session enregistree
 
     def relire(self):
-        """Recharge le fichier s'il a change. En cas d'erreur, garde les anciens reglages."""
+        """Recharge le fichier s'il a change. En cas d'erreur, garde les anciens reglages.
+        Au demarrage, un fichier abime ou absent est remplace par la copie du dernier bon."""
         try:
             date_fichier = os.stat(FICHIER).st_mtime_ns
             if date_fichier == self.date_fichier:
                 return False
             self.date_fichier = date_fichier
-            with open(FICHIER, encoding="utf-8") as handle:
-                config = json.load(handle)
+        except OSError:
+            if self.charge or self.date_fichier == 0:
+                return False
+            self.date_fichier = 0  # absent : la copie n'est essayee qu'une fois
+        if self.lire_fichier(FICHIER):
+            return True
+        if self.charge or not self.lire_fichier(FICHIER + ".bon"):
+            return False
+        base.log("ATTENTION derniers bons reglages repris")
+        try:  # la page va remplacer le fichier abime : il peut contenir une modification faite a la main
+            shutil.copyfile(FICHIER, FICHIER + ".illisible")
+        except OSError:
+            pass
+        return True
+
+    def lire_fichier(self, chemin):
+        try:
+            with open(chemin, encoding="utf-8") as handle:
+                texte = handle.read()
+            config = json.loads(texte)
             calculer(config, time.time())
             float(config.get("rappel_minutes", 9))
             bonjour_meteo.verifier(config.get("annonce", {}))
@@ -185,12 +215,17 @@ class Reveils:
             bonjour_radio.reglages(config)
             bonjour_affichage.reglages(config)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-            base.log(f"ATTENTION reveils.json ignore, anciens reglages gardes : {error!r}")
+            base.log(f"ATTENTION {os.path.basename(chemin)} ignore, anciens reglages gardes : {error!r}")
             return False
         if config.get("affichage") != self.config.get("affichage"):
             self.nuit_finie = None
-        self.config = config
-        base.log("reveils.json charge")
+        self.config, self.charge = config, True
+        base.log(f"{os.path.basename(chemin)} charge")
+        if chemin == FICHIER:
+            try:
+                ecrire(FICHIER + ".bon", texte)
+            except OSError as error:
+                base.log(f"Copie des reglages impossible : {error!r}")
         return True
 
     def envoyer(self):
@@ -199,6 +234,16 @@ class Reveils:
                 return
             maintenant = time.time()
             self.extra = [a for a in self.extra if a["timestamp"] > maintenant]
+            if not self.charge:
+                # Une liste vide effacerait les alarmes que le reveil garde encore : on ajoute seulement.
+                neuves = [a for a in self.extra if a not in self.envoyees]
+                if neuves:
+                    self.session.repondre({"action": AJOUTER, "alarms": neuves})
+                    self.envoyees = self.envoyees + neuves
+                    self.garder_envoyees()
+                self.a_synchroniser = False
+                base.log("Aucun reglage lu : les alarmes du reveil ne sont pas touchees")
+                return
             liste = sorted(calculer(self.config, maintenant, self.decisions) + self.extra,
                            key=lambda a: a["timestamp"])
             # Annule d'abord nommement les alarmes retirees ou deplacees.
@@ -221,9 +266,7 @@ class Reveils:
 
     def garder_envoyees(self):
         try:
-            with open(ENVOYEES + ".tmp", "w", encoding="utf-8") as handle:
-                json.dump(self.envoyees, handle)
-            os.replace(ENVOYEES + ".tmp", ENVOYEES)
+            ecrire(ENVOYEES, json.dumps(self.envoyees))
         except OSError as error:
             base.log(f"envoyees.json non ecrit : {error!r}")
 
@@ -553,11 +596,7 @@ class Reveils:
         volume = lire_volumes(config)
         with self.verrou:
             ancien = lire_volumes(self.config)
-            provisoire = FICHIER + ".tmp"
-            with open(provisoire, "w", encoding="utf-8") as handle:
-                json.dump(config, handle, ensure_ascii=False, indent=2)
-                handle.write("\n")
-            os.replace(provisoire, FICHIER)
+            ecrire(FICHIER, json.dumps(config, ensure_ascii=False, indent=2) + "\n")
             if self.relire():
                 self.envoyer()
                 if volume != ancien:
@@ -809,9 +848,7 @@ class Reveils:
         self.decisions = {c: d for c, d in self.decisions.items()
                           if d["normal"] > time.time() - 2 * 86400}
         self.decisions[cle] = decision
-        with open(DECISIONS + ".tmp", "w", encoding="utf-8") as handle:
-            json.dump(self.decisions, handle, ensure_ascii=False)
-        os.replace(DECISIONS + ".tmp", DECISIONS)
+        ecrire(DECISIONS, json.dumps(self.decisions, ensure_ascii=False))
 
     # Trajet du matin (voir bonjour_train et bonjour_voiture)
 

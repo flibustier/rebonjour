@@ -1,5 +1,6 @@
 # Réglages personnels, liens d'agenda secrets, fichiers audio et logos : jamais publiés
 reveils.json
+reveils.json.*
 envoyees.json
 decisions.json
 agenda.json

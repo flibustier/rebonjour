@@ -80,6 +80,76 @@ class Alarmes(unittest.TestCase):
                 reveils.enregistrer_config({"reveils": [faux]})
 
 
+class Demarrage(unittest.TestCase):
+    """Un fichier de reglages abime ou absent ne doit jamais effacer les alarmes gardees par le reveil."""
+
+    def setUp(self):
+        self.nettoyer()
+        self.addCleanup(self.nettoyer)
+
+    def nettoyer(self):
+        for fin in ("", ".bon", ".illisible", ".tmp"):
+            if os.path.exists(serveur.FICHIER + fin):
+                os.remove(serveur.FICHIER + fin)
+        if os.path.exists(serveur.ENVOYEES):
+            os.remove(serveur.ENVOYEES)
+
+    def ecrire(self, texte, fin=""):
+        with open(serveur.FICHIER + fin, "w", encoding="utf-8") as handle:
+            handle.write(texte)
+
+    def demarrer(self):
+        """Un serveur neuf, puis la connexion du reveil : ce que celui-ci recoit."""
+        reveils, recus = serveur.Reveils(), []
+        reveils.lancer = lambda *a, **k: None
+        reveils.relire()
+        reveils.enregistrer(types.SimpleNamespace(repondre=recus.append))
+        return reveils, [(m["action"], len(m["alarms"])) for m in recus]
+
+    BON = json.dumps({"reveils": [{**SEMAINE, "jours": serveur.JOURS}]})
+
+    def test_copie_reprise(self):
+        self.ecrire(self.BON)
+        normal = self.demarrer()[1]
+        self.assertEqual(normal, [(serveur.REMPLACER, 7)])
+        self.ecrire(self.BON[:40])
+        reveils, recus = self.demarrer()
+        self.assertEqual((recus, reveils.config), (normal, json.loads(self.BON)))
+        with open(serveur.FICHIER + ".illisible", encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), self.BON[:40])
+        os.remove(serveur.FICHIER)
+        self.assertEqual(self.demarrer()[1], normal)
+        reveils.enregistrer_config({"reveils": [SEMAINE]})  # la page repare le fichier
+        self.assertEqual(self.demarrer()[0].config, {"reveils": [SEMAINE]})
+
+    def test_sans_copie_rien_n_est_efface(self):
+        for texte in ("", self.BON[:40], None):
+            self.nettoyer()
+            if texte is not None:
+                self.ecrire(texte)
+                self.ecrire("{", ".bon")
+            reveils, recus = self.demarrer()
+            self.assertEqual(recus, [])
+            reveils.extra.append(serveur.alarme("essai-1", int(time.time()) + 60))
+            recus = []
+            reveils.session.repondre = recus.append
+            reveils.envoyer()
+            reveils.envoyer()
+            self.assertEqual([(m["action"], len(m["alarms"])) for m in recus], [(serveur.AJOUTER, 1)])
+            self.assertFalse(reveils.relire())
+            self.ecrire(self.BON)  # repare a la main : tout repart sans redemarrer
+            self.assertTrue(reveils.relire())
+
+    def test_abime_en_marche(self):
+        self.ecrire(self.BON)
+        reveils, _ = self.demarrer()
+        self.ecrire("{")
+        self.assertFalse(reveils.relire())
+        self.assertEqual(reveils.config, json.loads(self.BON))
+        with open(serveur.FICHIER + ".bon", encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), self.BON)
+
+
 class Voix(unittest.TestCase):
     def setUp(self):
         self.reveils = serveur.Reveils()
