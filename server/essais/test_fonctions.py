@@ -19,6 +19,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ICI, ".."))
 
 from noyau import flux, outils, page, son, sonneries  # noqa: E402
+from noyau import reveil as reveil_  # noqa: E402
 from noyau.francais import simplifier  # noqa: E402
 from noyau.serveur import Serveur  # noqa: E402
 from noyau.sonneries import base, decision  # noqa: E402
@@ -165,6 +166,21 @@ class Redemarrage(Essai):
         reveil = self.nouveau()
         self.assertFalse(reveil.sonnerie_en_cours(maintenant))
         self.assertGreaterEqual(reveil.leve_depuis(maintenant - 5), 0)
+
+
+class DisquePlein(Essai):
+    def test_rappel_et_arret(self):
+        def plein(*a):
+            raise OSError("disque plein")
+        self.connecter()
+        self.remplacer(reveil_, "ecrire", plein)
+        self.reveil.envoyees = [sonneries.unique("essai", int(time.time()) - 5)]
+        self.reveil.rappeler(self.reveil.session, "x")
+        self.assertEqual(self.recus[-1]["action"], 120)
+        self.reveil.config["annonce"] = {"active": True}
+        self.remplacer(matin, "lancer", lambda *a: None)
+        self.reveil.interne(None, "STOP_ALARM", {})
+        self.assertTrue(self.reveil.f.matin.derniere)  # la routine part quand meme
 
 
 class Matinee(Essai):

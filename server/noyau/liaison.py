@@ -16,8 +16,10 @@ from urllib.parse import parse_qs, urlsplit
 
 from .outils import journal, lancer
 
-# 99300 efface le Wi-Fi et l'empreinte vocale, 99301 et 99302 le Wi-Fi ; 79020 ouvre le réseau de réglage.
-INTERDITES = {99300, 99301, 99302, 79020}
+# 99300 efface le Wi-Fi et l'empreinte vocale, 99301 et 99302 le Wi-Fi, 79012 l'empreinte ; 79020 ouvre le
+# réseau de réglage.
+INTERDITES = {99300, 99301, 99302, 79012, 79020}
+REGLAGES = {"language", "clock", "measurement", "timezone", "luminosity"}
 PATIENCE = 5  # le réveil abandonne après 10 s sans réponse : on lui répond toujours avant
 
 
@@ -25,8 +27,15 @@ def verifier(contenu):
     """Aucun message qui effacerait les réglages du réveil. Lève ValueError."""
     if not isinstance(contenu, dict):
         raise ValueError("un objet JSON est attendu")
-    if contenu.get("action") in INTERDITES:
+    action = contenu.get("action", 0)
+    # Le réveil lit aussi "99300", 99300.5 ou un nombre trop grand, en les ramenant à 99300.
+    if type(action) is not int or not 0 <= action < 2 ** 31:
+        raise ValueError("le numéro d'une action est un nombre entier")
+    if action in INTERDITES:
         raise ValueError("cette action efface les réglages du réveil : refusée")
+    if action == 79001 and not REGLAGES <= set(contenu):
+        manquent = ", ".join(sorted(REGLAGES - set(contenu)))
+        raise ValueError(f"79001 remettrait à zéro ce qui manque : {manquent}")
     for etape in contenu.get("routine") or []:
         verifier(etape)
 
