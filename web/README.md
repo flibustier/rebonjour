@@ -2,41 +2,13 @@
 
 Alarms, radios, volume, screen and wake word, from a phone or a computer. **The page is in French only** for now.
 
-It was made by [pichto](../community/bonjour-pichto/) for its own server. The same `index.html` now works with several servers: each one says what it can do, and the page hides the rest.
+It was made by [pichto](../community/bonjour-pichto/). The same `index.html` works with several servers: each one says what it can do, and the page hides the rest.
 
 ![The page: next alarm, list of alarms, and the clock selector at the top right](../docs/images/page.png)
 
-| Server | How the page is served |
-|---|---|
-| [`server/`](../server/) | `serve.py`, below |
-| [`community/bonjour-pichto/`](../community/bonjour-pichto/) | by the server itself: nothing to do here |
-
-## Install, with `server/`
-
-Python 3.9 or later, no dependency. When `rebonjour.py` runs:
-
-```bash
-cd web
-python3 serve.py
-```
-
-Then open `http://<this machine>:8088/`.
+[`server/`](../server/) and [`community/bonjour-pichto/`](../community/bonjour-pichto/) serve it themselves: there is nothing to do here. With several clocks, a selector appears at the top right.
 
 ⚠️ **The page has no password.** Anyone on your network can change the alarms. Never expose it to the internet.
-
-## Several clocks
-
-Run one `rebonjour.py` per clock, each with its own `config.json`: its serial number, `data` folder, `http_port`, `public_url` and `api`. Copy `config.example.json` to `config.json` here, and list them. A selector appears at the top right.
-
-The clocks always connect to port 443. For the second one, redirect its port to its own server:
-
-```bash
-sudo iptables -t nat -A PREROUTING -s <address of the clock> -p tcp --dport 443 -j REDIRECT --to-port 8443
-```
-
-Tried with one clock ✅. Two clocks at the same time are not tried yet.
-
-If you open the page with a full name, such as `clock.example.org`, add it to `hosts`.
 
 ## Adding a radio
 
@@ -93,14 +65,6 @@ An error is `{"erreur": "…"}`, shown as it is. Requests carry `X-Reveil: 1`: r
 | `ordres` | Orders learned by the server, with « Oublier » |
 
 `alarme-radio`, `radio-defaut`, `ajout-radio`, `agenda-maison` and the last five lines of the table only appear when they are listed.
-
-## Tests
-
-```bash
-python3 test_page.py
-```
-
-Two real servers, two pretend clocks, no internet needed.
 
 ## License
 

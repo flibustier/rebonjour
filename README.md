@@ -8,6 +8,8 @@ What works today on a stock clock (firmware 20181025, app version 61):
 - web radios, also as an alarm
 - the voice button, with the text sent to whatever you like (Home Assistant, a script…)
 - the original morning routine: when you stop the alarm, the time, the weather, your events, then a radio
+- alarms that follow the weather, your train, the traffic or the school holidays
+- voice commands in French, understood at home
 - weather, time, temperature and other original screens
 - language, time zone, clock face and brightness
 - a web page for your phone, in French, for one or several clocks
@@ -17,8 +19,8 @@ No need to open the clock, and nothing to install on it.
 ## Start here
 
 1. [Connect the clock to your server](docs/connect.md)
-2. [Run the server](server/README.md): no dependencies
-3. [Open the web page](web/README.md): alarms, radios, volume, screen
+2. [Run the server](server/README.md): no dependencies, and [one file per feature](server/ARCHITECTURE.md) if you want to add yours
+3. [The web page](web/README.md): alarms, radios, volume, screen
 4. [Connect Home Assistant](home-assistant/README.md): voice, morning routine, sensors
 5. [The protocol](docs/protocol.md), if you write your own server
 6. [Every action the clock understands](docs/actions.md), with example payloads

@@ -1,0 +1,27 @@
+{
+  "radios": {
+    "la-1ere": {"name": "RTS La Première", "url": "http://stream.srg-ssr.ch/m/la-1ere/mp3_128", "words": ["la premiere", "la 1ere", "rts 1"]},
+    "couleur3": {"name": "Couleur 3", "url": "http://stream.srg-ssr.ch/m/couleur3/mp3_128"},
+    "espace-2": {"name": "RTS Espace 2", "url": "http://stream.srg-ssr.ch/m/espace-2/mp3_128", "words": ["espace 2"]},
+    "option-musique": {"name": "Option Musique", "url": "http://stream.srg-ssr.ch/m/option-musique/mp3_128"},
+    "fip": {"name": "FIP", "url": "https://icecast.radiofrance.fr/fip-midfi.mp3", "image": "https://charte.radiofrance.fr/images/fip/fip-avatar.png"},
+    "franceinter": {"name": "France Inter", "url": "https://icecast.radiofrance.fr/franceinter-midfi.mp3", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/France_Inter_logo_2021.svg?width=500"},
+    "franceinfo": {"name": "France Info", "url": "https://icecast.radiofrance.fr/franceinfo-midfi.mp3", "image": "https://www.franceinfo.fr/assets/common/images/pwa/android/android-launchericon-512-512-19c57f40.png", "words": ["franceinfo"]},
+    "francemusique": {"name": "France Musique", "url": "https://icecast.radiofrance.fr/francemusique-midfi.mp3", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/France_Musique_logo_2021.svg?width=500"},
+    "franceculture": {"name": "France Culture", "url": "https://icecast.radiofrance.fr/franceculture-midfi.mp3", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/France_Culture_logo_2021.svg?width=500"},
+    "fipjazz": {"name": "FIP Jazz", "url": "https://icecast.radiofrance.fr/fipjazz-midfi.mp3", "image": "https://www.radiofrance.fr/pikapi/images/2de59c50-9912-401e-9d1f-95a2f0b66567/400"},
+    "fiprock": {"name": "FIP Rock", "url": "https://icecast.radiofrance.fr/fiprock-midfi.mp3", "image": "https://www.radiofrance.fr/pikapi/images/cda37279-f985-4017-bc03-2dad643c7306/400"},
+    "mouv": {"name": "Mouv'", "url": "https://icecast.radiofrance.fr/mouv-midfi.mp3", "image": "https://charte.radiofrance.fr/images/mouv/mouv-avatar.png"},
+    "nova": {"name": "Radio Nova", "url": "https://novazz.ice.infomaniak.ch/novazz-128.mp3", "image": "https://www.nova.fr/assets/img/cropped-favicon-4-t-540x540.png", "words": ["nova"]},
+    "tsf": {"name": "TSF Jazz", "url": "https://tsfjazz.ice.infomaniak.ch/tsfjazz-high.mp3", "image": "https://www.tsfjazz.com/themes/custom/tsfjazz/images/pwa/512x512.png", "words": ["tsf"]},
+    "rfi": {"name": "RFI", "url": "https://rfimonde64k.ice.infomaniak.ch/rfimonde-64.mp3", "image": "https://commons.wikimedia.org/wiki/Special:FilePath/RFI_logo_2013.svg?width=500"},
+    "classique": {"name": "Radio Classique", "url": "https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3", "image": "https://www.radioclassique.fr/wp-content/themes/radioclassique/favicons/android-chrome-512x512.png", "words": ["classique"]},
+    "europe1": {"name": "Europe 1", "url": "https://stream.europe1.fr/europe1.mp3", "image": "https://www.europe1.fr/themes/europe1/img/favicon-120x120.png"},
+    "nrj": {"name": "NRJ", "url": "https://streaming.nrjaudio.fm/oumvmk8fnozc", "image": "https://www.nrj.fr/uploads/assets/nrj/icons/android-icon-192x192.png"},
+    "nostalgie": {"name": "Nostalgie", "url": "https://streaming.nrjaudio.fm/oug7girb92oc", "image": "https://www.nostalgie.fr/uploads/assets/nostalgie/icons/android-icon-192x192.png"},
+    "skyrock": {"name": "Skyrock", "url": "https://icecast.skyrock.net/s/natio_mp3_128k", "image": "https://skyrock.fm/images/icon-512x512.png"},
+    "rtl": {"name": "RTL", "url": "https://icecast.rtl.fr/rtl-1-44-128", "image": "https://www.rtl.fr/android-icon-192x192.png"},
+    "rtl2": {"name": "RTL2", "url": "https://icecast.rtl2.fr/rtl2-1-44-128", "image": "https://www.rtl2.fr/android-icon-192x192.png"},
+    "fun": {"name": "Fun Radio", "url": "https://icecast.funradio.fr/fun-1-44-128", "image": "https://www.funradio.fr/android-icon-192x192.png", "words": ["fun"]}
+  }
+}
