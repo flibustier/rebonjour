@@ -3,3 +3,6 @@ __pycache__/
 /server/data/
 data/
 /home-assistant/config.json
+/speech/app/build/
+/speech/app/key.keystore
+/speech/server/clips/

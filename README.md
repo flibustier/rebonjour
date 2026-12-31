@@ -14,7 +14,7 @@ What works today on a stock clock (firmware 20181025, app version 61):
 - language, time zone, clock face and brightness
 - a web page for your phone, in French, for one or several clocks
 
-No need to open the clock, and nothing to install on it.
+No need to open the clock, and nothing to install on it. Only the optional [speech recognition at home](speech/README.md) needs an app on the clock.
 
 ## Start here
 
@@ -25,7 +25,8 @@ No need to open the clock, and nothing to install on it.
 5. [The protocol](docs/protocol.md), if you write your own server
 6. [Every action the clock understands](docs/actions.md), with example payloads
 7. [Quirks and bugs of the stock app](docs/quirks.md): read it before you trust it with your mornings
-8. [Community](community/README.md): servers and pages made by other owners, and how to add yours
+8. [Your own speech recognition](speech/README.md), instead of Google (needs `adb` access)
+9. [Community](community/README.md): servers and pages made by other owners, and how to add yours
 
 ## Root access
 

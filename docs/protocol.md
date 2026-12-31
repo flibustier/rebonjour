@@ -87,6 +87,6 @@ About `SENSOR`: the name really has no final E. The decimals are thousandths wit
 
 ## Voice
 
-The clock turns speech into text itself, with the Google app installed in its system, and only sends you the text. It works in French and English. It is probably an online service of Google: I have not proved it, but do not assume the sound stays at home.
+The clock turns speech into text itself, with the Google app installed in its system, and only sends you the text. It works in French and English. The sound almost certainly goes to Google: the clock uploads more each time it listens, and almost nothing otherwise. With `adb` access, you can [replace it with your own speech recognition](../speech/README.md).
 
 The spoken voice also comes from the clock. The wake word is recognised inside the clock, and needs a voice print recorded first ([action 79010](actions.md#voice-print)).

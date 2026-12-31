@@ -36,6 +36,10 @@ When the app has just restarted, a radio may not play: its player is not ready y
 
 The wake word is sometimes detected in the clock's own voice. Seen once ✅, during the morning routine: the microphone opened, and the routine stopped there. The clock sends `TRIGGER_WORD_DETECT`, then `TRIGGER_WORD_TIMEOUT` when nobody speaks. The server here then moves on to the radio.
 
+## The wake word is often missed during a radio
+
+The app keeps listening, but it probably hears mostly its own speaker. The button always works.
+
 ## The wake word can disappear
 
 If the app fails to open the voice print, it deletes it, and only the button works after that. It happened to me once, when the server asked for a new listening while the clock was reloading its wake word. Send action `79010` to record the voice again.
