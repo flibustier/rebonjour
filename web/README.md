@@ -14,7 +14,7 @@ It was made by [pichto](../community/bonjour-pichto/). The same `index.html` wor
 
 The `+` tile searches by name in [radio-browser.info](https://www.radio-browser.info/), a free directory that only receives the text you type. You can also paste the address of a stream. It must be live MP3 or AAC (AAC and AAC+ tried on a real clock ✅); playlists (`.pls`, `.m3u`) are followed, HLS is refused. Addresses on your home network are refused too.
 
-The radios you add are sent to every clock. A radio cannot be removed while an alarm uses it.
+The radios you add are sent to every clock. A radio cannot be removed while an alarm or a routine uses it.
 
 ## For another server
 
@@ -30,6 +30,7 @@ The page calls these addresses. `?reveil=<id>` is added when the server gives a 
 | `POST /api/mot` | `{"commencer"}` | Learn the wake word, or cancel |
 | `POST /api/trains` | `{"gare", "destination", "jour", "heure"}` | Journeys after this time. Answers `{"trains": [{"depart", "arrivee", "gare", "destination", "a_pied", "changements", "marche", "arret"}]}` |
 | `POST /api/voiture` | the same | Travel time by car. Answers `{"minutes", "habituelle", "km", "via", "douteux"}` |
+| `POST /api/routine` | `{"id"}` | Start a routine now |
 | `POST /api/telephone` | `{}` | Send a test alert to the phone |
 | `POST /api/vacances` | `{"region"}` | Change the holiday calendar; empty for none |
 | `POST /api/oublier` | `{"phrase"}` | Forget a learned order |
@@ -40,7 +41,7 @@ An error is `{"erreur": "…"}`, shown as it is. Requests carry `X-Reveil: 1`: r
 
 **State:** `connecte`, `version`, `config`, `sonneries` (next rings: `nom`, `instant`, `date`, `envoyee`), `stations` (`[[id, name]]`), `lecture` (radio playing: `station`, `nom`, `entendue`, `fin`), `mot` (true, false or null), `voix`, `decision`, `agendas`. Optional: `reveil` and `reveils` (the clocks), `mes_radios` (radios added from the page), `phrases` (examples to say), `ordres` (learned orders: `[[key, sentence, effect]]`), `vacances` (`[[first day, back to school, name]]`), `vacances_region`, `vacances_regions` (`[[id, name]]`), `vacances_verifiees` (time of the last check), `voiture` (false when the key for travel times is missing), `capacites`.
 
-**Config:** `reveils` (alarms: `nom`, `actif`, `heure`, `jours` or `date`, `son` 1 to 8, `radio`, `sauf`, `condition`, `hors_vacances`, and `train` or `voiture`: `gare`, `destination`, `heure`), `volume`, `affichage`, `radio`, `annonce`, `silence` (days without a routine after the alarm), `rappel_minutes`.
+**Config:** `reveils` (alarms: `nom`, `actif`, `heure`, `jours` or `date`, `son` 1 to 8, `radio`, `sauf`, `condition`, `hors_vacances`, `routine` (its id; nothing follows without it), `routine_sauf` (days when the clock only rings), and `train` or `voiture`: `gare`, `destination`, `heure`), `volume`, `affichage`, `radio`, `annonce`, `silence` (days without a routine after the alarm), `routines` (`id`, `nom`, `pour`: `moi`, `autre` or `nous`, `mots`: other ways to say it, `annonce`, `prenom`, `ecran`, `agendas`: ids, `journal`, `radio`, `station`), `routine_defaut` (id of the routine used when nobody is named), `rappel_minutes`.
 
 **`capacites`:** without it, the page shows everything except the names below the table.
 
@@ -60,11 +61,13 @@ An error is `{"erreur": "…"}`, shown as it is. Requests carry `X-Reveil: 1`: r
 | `ajout-radio` | The `+` tile |
 | `train`, `voiture` | An alarm that follows a journey by public transport, or by car |
 | `vacances` | Alarms that stay silent during school holidays, and the choice of the calendar |
+| `routines` | Several morning routines, chosen by each alarm. Replaces the single one of `matin`, and `silence` |
+| `routine-defaut` | The choice of `routine_defaut`, with several routines. A single one is always used, unless its `pour` is `autre` |
 | `silence` | Mornings without a routine |
 | `telephone` | The button for a test alert, in the journey of an alarm |
 | `ordres` | Orders learned by the server, with « Oublier » |
 
-`alarme-radio`, `radio-defaut`, `ajout-radio`, `agenda-maison` and the last five lines of the table only appear when they are listed.
+`alarme-radio`, `radio-defaut`, `ajout-radio`, `agenda-maison` and the last seven lines of the table only appear when they are listed.
 
 ## License
 

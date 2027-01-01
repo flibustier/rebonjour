@@ -9,12 +9,14 @@
 plusieurs réveils. Rien n'est écrasé : s'il y a déjà des réglages, le programme s'arrête.
 """
 import datetime as dt
+import json
 import os
 import shutil
 import sys
 
 from noyau.francais import JOURS
 from noyau.outils import ecrire, lire
+from noyau.routines import convertir as convertir_matin
 from rebonjour import lire_config
 
 PARTAGES = ("vacances.ics", "vacances.json", "maison.json", "maison_cles.json", "maison_minuteries.json",
@@ -38,7 +40,7 @@ def convertir(alarmes, page):
             if a.get("skip"):
                 r["sauf"] = a["skip"]
         reveils.append(r)
-    config = {"reveils": reveils}
+    config = {"reveils": reveils, "routines": []}
     if page.get("snooze"):
         config["rappel_minutes"] = page["snooze"]
     if page.get("volume") is not None:
@@ -64,6 +66,15 @@ def migrer(ancien, dossier, serie):
                 shutil.copyfile(a(nom), d(vers))
                 os.chmod(d(vers), 0o600)
                 faits.append(nom)
+        try:
+            with open(d(f"{serie}/reveils.json"), encoding="utf-8") as f:
+                config = json.load(f)
+        except ValueError:  # le serveur le dira, et ne touchera pas aux alarmes du réveil
+            return faits
+        neuve = convertir_matin(config, [x["id"] for x in lire(d(f"{serie}/agenda.json"), [])])
+        if neuve is not config:
+            ecrire(d(f"{serie}/reveils.json"), neuve)
+            faits.append("réglages du matin convertis en routine")
     elif os.path.exists(a("alarms.json")):
         page = lire(a("page.json"), {})
         ecrire(d(f"{serie}/reveils.json"), convertir(lire(a("alarms.json"), {}), page))

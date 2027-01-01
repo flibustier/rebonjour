@@ -192,6 +192,11 @@ class Ajoutees:
             if alarme:
                 raise Refus(f"L’alarme de {alarme['heure']} du réveil {reveil.nom} utilise cette radio. "
                             "Changez d’abord sa sonnerie.")
+            routine = next((r for r in reveil.config.get("routines", [])
+                            if r.get("radio") and r.get("station") == ident), None)
+            if routine:
+                raise Refus(f"La routine « {routine['nom']} » du réveil {reveil.nom} utilise cette radio. "
+                            "Changez d’abord sa station.")
             if reveil.config.get("radio", {}).get("station") == ident:
                 raise Refus(f"C’est la radio par défaut du réveil {reveil.nom}. Choisissez-en une autre d’abord, "
                             "dans Réglages.")

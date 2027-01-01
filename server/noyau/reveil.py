@@ -12,7 +12,7 @@ import threading
 import time
 from types import SimpleNamespace
 
-from . import sonneries
+from . import routines, sonneries
 from .outils import ecrire, journal, lancer, lire
 from .son import Son, duree, lire_radio, lire_volumes
 
@@ -100,17 +100,24 @@ class Reveil:
             sonneries.verifier(alarme, self.serveur.stations)
         lire_volumes(config)
         lire_radio(config, self.serveur.stations)
+        routines.verifier(config)
         for f in self.fonctions:
             f.verifier(config)
             for alarme in config["reveils"]:
                 f.verifier_alarme(alarme)
 
     def lire_config(self, nom):
-        """Les réglages d'un fichier, ou None s'ils sont absents ou mauvais."""
+        """Les réglages d'un fichier, ou None s'ils sont absents ou mauvais. D'anciens réglages sont convertis, et
+        gardés dans reveils.json.avant-routines."""
         try:
             with open(self.fichier(nom), encoding="utf-8") as f:
-                config = json.load(f)
+                ancienne = json.load(f)
+            config = routines.convertir(ancienne, [a["id"] for a in lire(self.fichier("agenda.json"), [])])
             self.verifier(config)
+            if config is not ancienne:
+                self.garder("reveils.json.avant-routines", ancienne)
+                self.garder(nom, config)
+                self.journal("Réglages du matin convertis en routine")
             return config
         except FileNotFoundError:
             return None
@@ -168,6 +175,9 @@ class Reveil:
             if any(a not in ancienne["reveils"] and a.get("actif", True) and "date" in a
                    and f"{a['date']}T{a['heure']}" <= maintenant for a in config["reveils"]):
                 raise ValueError("cette date et cette heure sont déjà passées")
+            connues = {r["id"] for r in config.setdefault("routines", [])}  # sans elles : un ancien fichier, à convertir
+            if any(a.get("routine") and a["routine"] not in connues for a in config["reveils"]):
+                raise ValueError("cette routine n'existe plus")
             if not self.lisible:
                 if os.path.exists(self.fichier("reveils.json")):  # à réparer à la main, si besoin
                     os.replace(self.fichier("reveils.json"), self.fichier("reveils.json.illisible"))
@@ -230,7 +240,8 @@ class Reveil:
             # Même vide : cela redessine l'écran et efface le nuage barré.
             self.repondre({"action": REMPLACER, "alarms": [self.pour_le_reveil(s) for s in liste]})
             self.a_synchroniser = self.attendue = False
-            self.envoyees = [s for s in self.envoyees if maintenant - CALME < s.instant <= maintenant] + liste
+            derniere = self.derniere_sonnerie(maintenant)  # elle sonne peut-être encore : sa routine l'attend
+            self.envoyees = [s for s in self.envoyees if maintenant - CALME < s.instant <= maintenant or s == derniere] + liste
             self.garder_sonneries()
             self.journal(f"Alarmes envoyées : {len(liste)}")
 
@@ -250,15 +261,18 @@ class Reveil:
         return any(0 <= maintenant - s.instant < RECENTE and s.instant > self.dernier_arret for s in self.envoyees)
 
     def derniere_sonnerie(self, maintenant):
+        """Celle qu'on vient d'arrêter : STOP_ALARM ne la nomme pas. À la même heure, celle qui a une routine."""
         passees = [s for s in self.envoyees if s.instant <= maintenant]
-        return max(passees, key=lambda s: s.instant, default=None)
+        return max(passees, key=lambda s: (s.instant, bool(routines.routine_de(self.config, s))), default=None)
 
     def rappeler(self, session, ident):
         """Le réveil sonne jusqu'à recevoir cette réponse."""
         with self.verrou:
             instant = int(time.time() + float(self.config.get("rappel_minutes", 9)) * 60)
-            son = next((s.son for s in self.envoyees if s.id == ident), 1)
-            rappel = sonneries.unique("rappel", instant, son)
+            de = next((s for s in self.envoyees if s.id == ident), None) or self.derniere_sonnerie(time.time())
+            rappel = sonneries.unique("rappel", instant, de.son if de else 1)
+            if de:  # même après plusieurs rappels, et si l'alarme est à cheval sur minuit
+                rappel = rappel._replace(origine=de.nom or de.origine, normal=de.normal)
             session.repondre({"action": RAPPEL, "alarms": [self.pour_le_reveil(rappel)]})
             self.extra.append(rappel)
             self.envoyees.append(rappel)
@@ -400,7 +414,8 @@ class Reveil:
         if son is not None and (type(son) is not int or not 1 <= son <= 8):
             raise ValueError("sonnerie de 1 à 8")
         self.exiger_connexion()
-        self.ajouter_extra(sonneries.unique("essai", int(time.time() + (20 if son else 60)), son or 1))
+        genre, delai = ("son", 20) if son else ("essai", 60)  # seul « essai » est suivi d'une routine
+        self.ajouter_extra(sonneries.unique(genre, int(time.time() + delai), son or 1))
 
     # Surveillance, chaque seconde
 

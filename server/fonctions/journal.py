@@ -56,7 +56,8 @@ class Journal(Fonction):
             return "", None, self.jouer
         return None
 
-    def jouer(self, puis_radio=False):
+    def jouer(self, puis_radio=None):
+        """`puis_radio` : la station à mettre ensuite."""
         son = self.reveil.son
         coupures = son.coupures
         try:
@@ -65,8 +66,8 @@ class Journal(Fonction):
             self.reveil.journal(f"Journal horaire indisponible : {erreur!r}")
             self.reveil.dire("Le journal de la RTS n'est pas disponible.")
             if puis_radio and son.coupures == coupures:
-                son.jouer()
+                son.jouer(puis_radio)
             return
         if son.coupures == coupures:
             image = f"{self.serveur.adresse}/radio/{self.reveil.lettre}/{STATION}.jpg"
-            son.jouer_fichier({**fichier, "image": image, "suite": son.jouer if puis_radio else None})
+            son.jouer_fichier({**fichier, "image": image, "suite": (lambda: son.jouer(puis_radio)) if puis_radio else None})

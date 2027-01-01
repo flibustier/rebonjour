@@ -259,6 +259,11 @@ class ApiLocale(Essai):
             self.assertEqual(self.serveur.appeler("/alarms", faux)[0], 400, faux)
         liste = self.serveur.appeler("/alarms")[1]
         self.assertEqual({a["id"] for a in liste}, {une["id"], semaine["id"], minuteur["id"]})
+        self.serveur.config(routines=[Matin.ROUTINE])
+        code, autre = self.serveur.appeler("/alarms", {"time": "08:00", "days": [6]})
+        self.assertEqual((une["routine"], autre["routine"]), (None, "a"))  # seule, elle suit d'office
+        self.assertEqual(self.serveur.appeler("/alarms", {"time": "08:00", "routine": None})[1]["routine"], None)
+        self.assertEqual(self.serveur.appeler("/alarms", {"time": "08:00", "routine": "x"})[0], 400)
         for alarme in liste:
             self.assertEqual(self.serveur.appeler("/alarms/" + alarme["id"], methode="DELETE")[0], 200)
             self.assertEqual(self.serveur.appeler("/alarms/" + alarme["id"], methode="DELETE")[0], 404)
@@ -324,9 +329,10 @@ class Radio(Essai):
 
 
 class Matin(Essai):
+    ROUTINE = {"id": "a", "nom": "Ma routine", "pour": "moi", "annonce": True, "prenom": "Jon", "radio": True, "station": "fip"}
+
     def test_routine_puis_radio(self):
-        self.serveur.config(annonce={"active": True, "prenom": "Jon"}, radio={"station": "fip", "apres": True},
-                            volume={"alarme": 4, "annonce": 2, "radio": 3})
+        self.serveur.config(routines=[self.ROUTINE], volume={"alarme": 4, "annonce": 2, "radio": 3})
         r = self.reveil()
         r.recus.clear()
         r.interne("STOP_ALARM")
@@ -344,8 +350,7 @@ class Matin(Essai):
 
     def test_routine_coupee_par_le_micro(self):
         """Vu sur un vrai réveil : son mot clé s'est déclenché sur sa propre voix."""
-        self.serveur.config(annonce={"active": True, "prenom": "un prénom qui dure assez longtemps"},
-                            radio={"station": "fip", "apres": True})
+        self.serveur.config(routines=[{**self.ROUTINE, "prenom": "un prénom qui dure assez longtemps"}])
         r = self.reveil()
         r.interne("STOP_ALARM")
         r.attendre(80100)
@@ -354,7 +359,7 @@ class Matin(Essai):
         r.attendre(78010, 4)  # sans attendre la fin prévue de la routine
 
     def test_question_pendant_la_routine(self):
-        self.serveur.config(annonce={"active": True}, radio={"station": "fip", "apres": True})
+        self.serveur.config(routines=[self.ROUTINE])
         r = self.reveil()
         r.interne("STOP_ALARM")
         r.attendre(80100)
@@ -363,12 +368,36 @@ class Matin(Essai):
         time.sleep(4)
         self.assertNotIn(78010, r.actions())  # quelqu'un a pris la main
 
-    def test_matin_silencieux(self):
-        self.serveur.config(annonce={"active": True}, silence=JOURS)
+    def test_sans_routine_puis_a_la_demande(self):
+        """À plusieurs, rien ne suit une alarme qui n'a pas choisi la sienne."""
+        autre = {**self.ROUTINE, "id": "b", "nom": "Camille", "pour": "autre", "prenom": "Camille"}
+        self.serveur.config(routines=[self.ROUTINE, autre])
         r = self.reveil()
         r.interne("STOP_ALARM")
         time.sleep(3)
-        self.assertEqual(80100 in r.actions(), time.localtime().tm_hour >= 12)
+        self.assertNotIn(80100, r.actions())
+        self.assertEqual(self.serveur.sur_la_page("routine", {"id": "b"})[0], 200)
+        self.assertRegex(r.attendre(80100)["speech"], "^Bon(jour|soir) Camille[.]")
+        self.assertEqual(self.serveur.sur_la_page("routine", {"id": "x"})[0], 400)
+
+    def test_anciens_reglages(self):
+        """Convertis au démarrage, une seule fois, avec une copie."""
+        self.serveur.arreter()
+        dossier = os.path.join(self.serveur.conf["data"], "TEST")
+        ancien = {"reveils": [SEMAINE], "annonce": {"active": True, "prenom": "Jon"}, "silence": ["mer"],
+                  "radio": {"station": "fip", "apres": True, "minutes": 60}}
+        os.makedirs(dossier, exist_ok=True)
+        with open(os.path.join(dossier, "reveils.json"), "w", encoding="utf-8") as f:
+            json.dump(ancien, f)
+        self.serveur.demarrer()
+        config = self.serveur.sur_la_page("etat")[1]["config"]
+        self.assertEqual([(r["nom"], r["prenom"], r["station"]) for r in config["routines"]], [("Ma routine", "Jon", "fip")])
+        self.assertEqual((config["reveils"][0]["routine"], config["reveils"][0]["routine_sauf"]), ("matin", ["mer"]))
+        self.assertEqual((config["radio"], "silence" in config), ({"station": "fip", "minutes": 60}, False))
+        with open(os.path.join(dossier, "reveils.json.avant-routines"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), ancien)
+        with open(os.path.join(dossier, "reveils.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), config)
 
 
 class ProgrammeExterieur(Essai):

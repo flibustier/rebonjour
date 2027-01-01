@@ -19,6 +19,7 @@ Un petit **noyau** qui fait sonner le réveil, et des **fonctions** qui ajoutent
 |---|---|
 | `liaison.py` | HTTPS et Socket.IO avec le réveil. Refuse les actions qui effaceraient ses réglages |
 | `sonneries.py` | Quand sonner. Rien que du calcul |
+| `routines.py` | Ce qui suit chaque alarme, et de qui parle une phrase. Rien que du calcul |
 | `reveil.py` | Un réveil : ses réglages, ses alarmes, sa connexion |
 | `son.py` | Volume, parole, radio, routine : un seul à la fois |
 | `flux.py` | Relaie les radios, et joue des bips si celle d'une alarme est en panne |
@@ -35,7 +36,7 @@ Une fonction est une classe qui hérite de `Fonction` ([`fonctions/__init__.py`]
 | vérifier ses réglages | `verifier`, `verifier_alarme` |
 | empêcher une alarme de sonner un jour donné | `muette` |
 | déplacer ou annuler une sonnerie | `reveil.decider` |
-| dire ou montrer quelque chose le matin | `au_matin` |
+| dire ou montrer quelque chose le matin | `au_matin`, avec la routine de l'alarme |
 | comprendre des phrases | `phrases` |
 | surveiller quelque chose | `passer`, toutes les `PAUSE` secondes |
 | répondre à la page | `commandes`, `lectures`, `etat`, `capacites` |
@@ -78,6 +79,7 @@ data/
 └── <numéro de série>/         un dossier par réveil
     ├── reveils.json           ses réglages. Peut se modifier à la main
     ├── reveils.json.bon       copie des derniers bons, reprise si l'autre est abîmé
+    ├── reveils.json.avant-routines    réglages d'avant les routines par alarme, s'ils ont été convertis
     ├── agenda.json            ses agendas (liens secrets)
     └── sonneries.json, decisions.json, mot.json
 ```

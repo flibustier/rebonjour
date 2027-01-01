@@ -229,7 +229,7 @@ class Voiture(Trajets):
             return
         if a_signaler(etat.telephone, confirme(etat.telephone, plus, etat.precedent)):
             self.prevenir(etat, prevu)
-        if (not self.matin_silencieux(premiere)
+        if (not self.silencieux(alarmes)
                 and a_signaler(etat.voix, confirme(etat.voix, plus, etat.precedent))
                 and self.reveil.leve_depuis(premiere + ajout) > 60):
             etat.voix = plus if plus >= ECART else 0
@@ -263,11 +263,11 @@ class Voiture(Trajets):
         etat.sans_telephone = False
         etat.telephone = etat.situation["plus"] if etat.situation["plus"] >= ECART else 0
 
-    def au_matin(self, maintenant, ecran):
+    def au_matin(self, maintenant, routine):
         dites = []
-        for cle_trajet, etat in list(self.etats.items()):
+        for cle_trajet, etat in self.suivis(maintenant, routine):
             prevu = depart_prevu({"heure": cle_trajet[3]}, cle_trajet[0])
-            if etat.situation and cle_trajet[0] == dt.date.today() and time.time() < prevu:
+            if time.time() < prevu:
                 etat.voix = etat.situation["plus"] if etat.situation["plus"] >= ECART else 0
                 dites.append({"speech": phrase(etat.situation, prevu)})
         return dites

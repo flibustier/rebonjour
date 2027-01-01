@@ -42,15 +42,33 @@ class Migration(unittest.TestCase):
         self.ecrire("reveils.json", exemple)
         self.ecrire("agenda.json", [{"id": "x", "nom": "Famille", "url": "https://exemple.org/secret"}])
         self.ecrire("voiture_cle.json", {"google": "cle"})
-        self.assertEqual(migrer(self.ancien, self.neuf, "S1"), ["reveils.json", "agenda.json", "voiture_cle.json"])
+        self.assertEqual(migrer(self.ancien, self.neuf, "S1"), ["reveils.json", "agenda.json", "voiture_cle.json",
+                                                                    "réglages du matin convertis en routine"])
         reveil = self.relire()
-        self.assertEqual(reveil.config, exemple)
+        routine = reveil.config["routines"][0]
+        self.assertEqual((routine["pour"], routine["agendas"], routine["radio"], routine["station"]),
+                         ("moi", ["x"], True, "franceculture"))
+        self.assertEqual([{**a, "routine": "matin"} for a in exemple["reveils"]], reveil.config["reveils"])
         self.assertEqual(reveil.son.choix()["station"], "franceculture")
         etat = reveil.etat()
         self.assertEqual((etat["agendas"], etat["voiture"]), ([{"id": "x", "nom": "Famille"}], True))
         self.assertNotIn("secret", json.dumps(etat))
         with self.assertRaises(SystemExit):  # jamais deux fois
             migrer(self.ancien, self.neuf, "S1")
+
+    def test_routines_deja_la(self):
+        """Ses réglages récents ont déjà des routines, au même format : rien n'est touché."""
+        config = {"routines": [{"id": "r", "nom": "Alex", "pour": "moi", "radio": True, "station": "nova"}],
+                  "radio": {"station": "nova", "minutes": 60},
+                  "reveils": [{"nom": "a", "heure": "07:00", "jours": ["lun"], "routine": "r", "routine_sauf": ["lun"]}]}
+        self.ecrire("reveils.json", config)
+        self.assertEqual(migrer(self.ancien, self.neuf, "S1"), ["reveils.json"])
+        self.assertEqual(self.relire().config, config)
+
+    def test_fichier_abime(self):
+        self.ecrire("reveils.json", "{oups")
+        migrer(self.ancien, self.neuf, "S1")
+        self.assertFalse(self.relire().lisible)  # les alarmes du réveil ne sont pas effacées
 
     def test_toutes_ses_stations(self):
         """Ses réglages gardent leurs radios."""

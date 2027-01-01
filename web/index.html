@@ -170,16 +170,23 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
  <div><button class="texte" data-action="essai">Tester une sonnerie dans 1 minute</button></div>
 </section>
 <section role="tabpanel" id="matin" aria-labelledby="t-matin" tabindex="-1" hidden>
- <div class="serre"><h2>Après la sonnerie</h2><p class="doux">Ce que fait le réveil quand vous arrêtez l’alarme, dans l’ordre.</p></div>
- <ol class="etapes carte">
+ <div class="pile" data-si="routines">
+  <div class="ligne entre"><h2>Routines</h2><button class="bouton plein" id="ajouterRoutine">Ajouter</button></div>
+  <p class="doux">Ce que fait le réveil quand vous arrêtez une alarme. Chaque alarme choisit sa routine, ou aucune.</p>
+  <div class="pile" id="listeRoutines"></div>
+  <div class="carte pile" id="zoneDefaut" hidden><label class="champ"><span>Si vous ne nommez personne</span><select id="routineDefaut"></select><span class="doux petit">Pour une alarme demandée à la voix sans dire pour qui, et pour une nouvelle alarme de cette page.</span></label></div>
+  <div class="carte pile" id="placeLieu"></div>
+ </div>
+ <div class="serre" data-sans="routines"><h2>Après la sonnerie</h2><p class="doux">Ce que fait le réveil quand vous arrêtez l’alarme, dans l’ordre.</p></div>
+ <ol class="etapes carte" data-sans="routines">
   <li class="actif"><span class="puce"><svg class="i"><use href="#main"/></svg></span><h3>Vous arrêtez l’alarme</h3><p class="doux">Par un appui long sur le bouton du haut.</p></li>
   <li data-etape="annonce.active"><span class="puce"><svg class="i"><use href="#bulle"/></svg></span>
    <label class="ligne entre"><span class="serre"><span class="quand">Il vous parle</span><span class="doux">L’heure, la météo et vos rendez-vous.</span></span><input type="checkbox" role="switch" class="inter" data-cle="annonce.active"></label>
    <div class="pile sous"><label class="champ"><span>Prénom</span><input data-cle="annonce.prenom" maxlength="40" autocomplete="off" placeholder="Facultatif"></label>
-    <div class="champ" data-si="commune"><span>Commune pour la météo</span><div class="ligne entre"><span id="lieu"></span><button class="texte" id="changerLieu">Changer</button></div>
+    <div class="champ" id="zoneLieu" data-si="commune"><span>Commune pour la météo</span><div class="ligne entre"><span id="lieu"></span><button class="texte" id="changerLieu">Changer</button></div>
      <form class="ligne entre" id="chercher" hidden><input id="commune" maxlength="80" aria-label="Commune" placeholder="Nom de la commune"><button class="bouton">Chercher</button></form><div class="phrases" id="lieux"></div></div>
     <label class="ligne entre" id="agendaMaison" hidden><span class="serre"><span>Mes rendez-vous</span><span class="doux petit" id="nomsAgendas"></span></span><input type="checkbox" role="switch" class="inter" data-cle="annonce.agenda"></label>
-    <div class="champ" data-si="agenda-liens"><span>Agendas Nextcloud</span><div id="agendas"></div>
+    <div class="champ" id="zoneAgendas" data-si="agenda-liens"><span>Agendas Nextcloud</span><div id="agendas"></div>
      <form class="ligne entre" id="agenda"><input id="lienAgenda" type="password" autocomplete="off" aria-label="Lien de partage de l’agenda" placeholder="Coller un lien de partage"><button class="bouton">Ajouter</button></form></div></div></li>
   <li data-etape="annonce.ecran"><span class="puce"><svg class="i"><use href="#nuage"/></svg></span>
    <label class="ligne entre"><span class="serre"><span class="quand">Il montre la météo</span><span class="doux" id="aideEcran">Sur l’écran rond, pendant qu’il parle.</span></span><input type="checkbox" role="switch" class="inter" data-cle="annonce.ecran"></label></li>
@@ -189,7 +196,7 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
    <label class="ligne entre"><span class="serre"><span class="quand">La radio</span><span class="doux">Elle démarre en dernier.</span></span><input type="checkbox" role="switch" class="inter" data-cle="radio.apres"></label>
    <div class="pile sous"><label class="champ"><span>Station habituelle</span><select data-cle="radio.station" class="liste-stations"></select><span class="doux petit">Aussi utilisée quand vous dites « mets la radio ».</span></label></div></li>
  </ol>
- <div><button class="bouton neutre" data-action="annonce">Écouter l’annonce maintenant</button></div>
+ <div data-sans="routines"><button class="bouton neutre" data-action="annonce">Écouter l’annonce maintenant</button></div>
  <div class="carte pile" data-si="silence"><div class="serre"><h3>Matins silencieux</h3><p class="doux">Ces matins-là, le réveil sonne mais ne dit rien ensuite : ni annonce, ni journal, ni radio, ni état du trajet.</p></div>
   <div class="jours" data-liste="silence" role="group" aria-label="Matins silencieux"></div></div>
 </section>
@@ -241,6 +248,8 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
    <label class="ligne entre" id="zoneVacances"><span class="serre"><span>Pas pendant les vacances</span><span class="doux petit" id="aideVacances"></span></span><input type="checkbox" role="switch" class="inter" id="eVacances"></label>
    <div class="ligne entre note" id="zoneSauf" hidden><span></span><button type="button" class="texte">Rétablir</button></div></div>
   <div class="pile"><label class="champ"><span>Sonnerie</span><select id="eSon"></select></label><div><button type="button" class="texte" id="eEssai">Écouter sur le réveil dans 20 secondes</button></div></div>
+  <div class="pile" data-si="routines"><label class="champ"><span>Après la sonnerie</span><select id="eRoutine"></select><span class="doux petit" id="aideRoutine"></span></label>
+   <div class="champ" id="zoneSansRoutine"><span id="titreSansRoutine">Sauf ces jours-là</span><div class="jours" id="eSansRoutine" role="group" aria-labelledby="titreSansRoutine"></div><span class="doux petit" id="aideSansRoutine"></span></div></div>
   <div class="pile" data-si="condition"><h3>Selon la météo</h3><div class="grille" id="eMeteo" role="radiogroup" aria-label="Condition météo"></div>
    <label class="champ" id="zoneEffet"><span>Dans ce cas</span><select id="eEffet"></select><span class="doux petit" id="aideMeteo"></span></label>
    <div id="zonePrevision"><button type="button" class="texte" id="ePrevision">Voir la prévision actuelle</button></div></div>
@@ -269,6 +278,24 @@ nav{position:sticky;inset:0 0 auto;border-top:0;border-bottom:1px solid var(--tr
  </div>
  <div class="pied"><div id="rBilan" aria-live="polite" class="serre"></div><div class="deux"><button type="button" class="bouton neutre" id="rAnnuler">Annuler</button><button class="bouton plein" id="rSauver">Enregistrer</button></div></div>
 </form></dialog>
+<dialog id="fenetreRoutine" aria-labelledby="titreRoutine"><form novalidate>
+ <div class="sommet"><h2 id="titreRoutine"></h2></div>
+ <div class="corps">
+  <div class="pile"><label class="champ"><span>Pour qui ?</span><select id="oPour"><option value="moi">Moi</option><option value="autre">Une autre personne</option><option value="nous">Nous, ensemble</option></select></label>
+   <label class="champ"><span>Nom</span><input id="oNom" maxlength="40" autocomplete="off" placeholder="Un prénom, par exemple"></label>
+   <label class="champ" data-si="phrases"><span>Autres façons de le dire</span><input id="oMots" maxlength="300" autocomplete="off"><span class="doux petit" id="aideMots"></span></label></div>
+  <div class="pile"><label class="ligne entre"><span class="serre"><span class="quand">Il parle</span><span class="doux">L’heure, la météo, les rendez-vous et l’état du trajet.</span></span><input type="checkbox" role="switch" class="inter" id="oAnnonce"></label>
+   <div class="pile" id="zoneParole"><label class="champ"><span>Il dit « Bonjour… »</span><input id="oPrenom" maxlength="40" autocomplete="off" placeholder="Facultatif"></label>
+    <label class="ligne entre"><span class="serre"><span>Il montre la météo</span><span class="doux petit" id="oAideEcran"></span></span><input type="checkbox" role="switch" class="inter" id="oEcran"></label>
+    <div class="champ" data-si="agenda-liens"><span>Agendas lus</span><div class="pile" id="oAgendas"></div>
+     <div class="ligne entre"><input id="oLien" type="password" autocomplete="off" aria-label="Lien de partage de l’agenda" placeholder="Lien de partage Nextcloud"><button type="button" class="bouton" id="oAjouterAgenda">Ajouter</button></div><span class="doux petit" id="avisAgenda" role="status"></span></div></div></div>
+  <label class="ligne entre" data-si="journal"><span class="serre"><span class="quand">Le journal horaire de la RTS</span><span class="doux">Chaque édition paraît environ un quart d’heure après l’heure. Pour celle de 7 h, réglez l’alarme vers 7 h 20.</span></span><input type="checkbox" role="switch" class="inter" id="oJournal"></label>
+  <div class="pile"><label class="ligne entre"><span class="serre"><span class="quand">La radio</span><span class="doux">Elle démarre en dernier.</span></span><input type="checkbox" role="switch" class="inter" id="oRadio"></label>
+   <label class="champ" id="zoneStation"><span>Station</span><select id="oStation" class="liste-stations"></select></label></div>
+  <div id="zoneRetirerRoutine"><button type="button" class="texte" id="oRetirer">Supprimer cette routine</button></div>
+ </div>
+ <div class="pied"><div id="oBilan" aria-live="polite" class="serre"></div><div class="deux"><button type="button" class="bouton neutre" id="oAnnuler">Annuler</button><button class="bouton plein" id="oSauver">Enregistrer</button></div></div>
+</form></dialog>
 <script>
 "use strict";
 const $=i=>document.getElementById(i),tous=(s,p=document)=>[...p.querySelectorAll(s)];
@@ -280,7 +307,7 @@ const EFFETS=[["annuler","Ne pas sonner"],...[60,45,30,15].map(n=>[-n,"Sonner "+
 const PHRASES={"Alarmes":["Réveille-moi demain à 7 heures","À quelle heure est mon réveil ?","Annule l’alarme"],"Le jour":["Quel temps fera-t-il demain ?","Mes rendez-vous","Quelle heure est-il ?","Bonne nuit"],"Écouter":["Mets la radio","Mets le journal","Plus fort","Arrête la radio"],"Pour rire":["Raconte une blague","Tais-toi","C’est une bonne situation, ça, scribe ?"]};
 const DEFAUTS={annonce:{active:false,ecran:false,prenom:"",agenda:true},radio:{station:"la-1ere",apres:false,journal:false,minutes:30},volume:{alarme:4,annonce:2,radio:2},affichage:{cadran:1,jour:100,auto:true,cadran_nuit:2,nuit:20,debut:"22:00",fin:"07:00",fin_weekend:"08:00"},silence:[],rappel_minutes:9};
 let etat=null,joignable=true,occupe=0,change={},edite=null,choix=null;try{choix=localStorage.getItem("reveil")}catch{}
-const NEUVES=["train","voiture","vacances","silence","telephone","ordres"],sait=c=>etat?.capacites?etat.capacites.includes(c):!NEUVES.includes(c),avec=u=>choix?u+(u.includes("?")?"&":"?")+"reveil="+encodeURIComponent(choix):u;
+const NEUVES=["train","voiture","vacances","silence","routines","routine-defaut","telephone","ordres"],sait=c=>etat?.capacites?etat.capacites.includes(c):!NEUVES.includes(c),avec=u=>choix?u+(u.includes("?")?"&":"?")+"reveil="+encodeURIComponent(choix):u;
 const copie=x=>JSON.parse(JSON.stringify(x)),pareil=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function el(t,p={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(p)){if(k.includes("-")||k==="role")n.setAttribute(k,v);else n[k]=v}n.append(...e);return n}
 function icone(n){const s=document.createElementNS("http://www.w3.org/2000/svg","svg"),u=document.createElementNS("http://www.w3.org/2000/svg","use");s.setAttribute("class","i");s.setAttribute("aria-hidden","true");u.setAttribute("href","#"+n);s.append(u);return s}
@@ -302,6 +329,11 @@ function repetition(r){if("date"in r){const[y,m,j]=r.date.split("-").map(Number)
   const n=J.map((j,i)=>r.jours.includes(j)?i:-1).filter(i=>i>=0),s=n.join();
   return{"0,1,2,3,4,5,6":"Tous les jours","0,1,2,3,4":"Du lundi au vendredi","5,6":"Le week-end"}[s]||(n.length===1?"Chaque "+JOURS[n[0]]:n.map(i=>JOURS[i].slice(0,3)+".").join(", "))}
 const nomRadio=k=>"Radio : "+(etat.stations.find(s=>s[0]===k)?.[1]||k);
+const routines=(d=etat)=>d?.config?.routines||[],routineDe=r=>routines().find(x=>x.id===r.routine);
+const courts=l=>l.map(j=>JOURS[J.indexOf(j)].slice(0,3)+".").join(", ");
+/* seule, une routine suit d'office, sauf si c'est celle d'une autre personne : meme regle que le serveur */
+const routineParDefaut=()=>{const l=routines();return !sait("routine-defaut")?undefined:l.length===1?l.find(r=>r.pour!=="autre"):l.find(r=>r.id===etat.config.routine_defaut)};
+const nomRoutine=r=>r.pour==="nous"?"routine commune":/^ma routine$/i.test(r.nom)?"ma routine":"routine "+(/^[aeiouàâéèêëîïôœ]/i.test(r.nom)?"d’":"de ")+r.nom;
 const effet=c=>(METEO.find(m=>m[0]===c.si)?.[2]||"")+" : "+(EFFETS.find(e=>e[0]===c.effet)?.[1]||"").toLowerCase();
 
 /* serveur */
@@ -313,15 +345,15 @@ async function appel(url,corps,entetes={}){let r;const pour=choix;
   if(r.status===404&&pour&&d.erreur==="Réveil inconnu"){retenir(null);throw new Refus("Ce réveil n’existe plus.",404)}if(!r.ok)throw new Refus(d.erreur||"Demande refusée",r.status,d);return d}
 /* plusieurs reveils */
 function retenir(id){choix=id;try{id?localStorage.setItem("reveil",id):localStorage.removeItem("reveil")}catch{}}
-let reveilsVus="",rubriques="";
+let reveilsVus="",rubriques="";const etapeParole=$("zoneLieu").parentNode;
 function changerReveil(id){if(id===choix)return;if(Object.keys(change).length){reveilsVus="";selecteur(etat);return dire("Enregistrez ou annulez d’abord vos modifications.",{faute:true})}
   retenir(id);etat=null;reveilsVus="";tour(true)}
 function selecteur(d){const l=d?.reveils||[],s=JSON.stringify([l,d?.reveil]);if(s===reveilsVus)return;reveilsVus=s;const plusieurs=l.length>1,actif=$("reveils").contains(document.activeElement);$("reveils").hidden=!plusieurs;$("lien").hidden=plusieurs;
   $("reveils").replaceChildren(...l.map(r=>el("label",{title:r.connecte?"Connecté":"Absent"},el("input",{type:"radio",name:"reveil",value:r.id,checked:r.id===d.reveil,"aria-label":r.nom+(r.connecte?", connecté":", absent"),onchange(){changerReveil(r.id)}}),
     el("span",{className:r.connecte?"":"absent"},el("i"),r.nom))));if(actif)$("reveils").querySelector(":checked")?.focus()}
-function rubriquesDuServeur(d){const s=JSON.stringify([d.capacites,d.phrases]);if(s===rubriques)return;rubriques=s;tous("[data-si]").forEach(n=>n.hidden=!sait(n.dataset.si));$("radioDefaut").hidden=!d.capacites?.includes("radio-defaut");$("agendaMaison").hidden=!d.capacites?.includes("agenda-maison");
+function rubriquesDuServeur(d){const s=JSON.stringify([d.capacites,d.phrases,routines(d).map(r=>[r.nom,r.pour])]);if(s===rubriques)return;rubriques=s;tous("[data-si]").forEach(n=>n.hidden=!sait(n.dataset.si));tous("[data-sans]").forEach(n=>n.hidden=sait(n.dataset.sans));/* memes champs dans les deux presentations */const R0=sait("routines");if(R0)$("placeLieu").append($("zoneLieu"),$("zoneAgendas"));else{etapeParole.insertBefore($("zoneLieu"),$("agendaMaison"));etapeParole.append($("zoneAgendas"))}$("agenda").hidden=R0;$("placeLieu").hidden=!sait("commune")&&!sait("agenda-liens");$("radioDefaut").hidden=!d.capacites?.includes("radio-defaut");$("agendaMaison").hidden=!d.capacites?.includes("agenda-maison");
   const seul=!!d.capacites?.includes("volume-unique");$("nomVolume").textContent=seul?"Volume du réveil":"Alarme";$("nomVolume2").textContent=seul?"Volume":"Volume de la radio";
-  const p=copie(PHRASES);p["Le jour"].splice(1,0,...sait("train")?["Est-ce que mon train est à l’heure ?"]:[],...sait("voiture")?["Y a-t-il des bouchons ?"]:[]);proposer(d.phrases||p);$("zoneTrajet").hidden=!sait("train")&&!sait("voiture");if(tous("[role=tab][aria-selected=true]")[0]?.hidden)ouvrir("alarmes")}
+  const p=copie(PHRASES);p["Le jour"].splice(1,0,...sait("train")?["Est-ce que mon train est à l’heure ?"]:[],...sait("voiture")?["Y a-t-il des bouchons ?"]:[]);if(sait("routines")){const o=q=>routines(d).find(r=>r.pour===q),x=[];if(o("moi"))x.push("Réveille-moi demain à 7 heures avec ma routine");if(o("autre"))x.push("Réveille "+o("autre").nom+" demain à 7 heures");if(o("nous"))x.push("Réveille-nous demain à 7 heures");if(o("moi"))x.push("Lance ma routine");p["Alarmes"].splice(1,0,...x)}proposer(d.phrases||p);$("zoneTrajet").hidden=!sait("train")&&!sait("voiture");if(tous("[role=tab][aria-selected=true]")[0]?.hidden)ouvrir("alarmes")}
 /* Applique une modification aux reglages les plus recents, meme s'ils ont change ailleurs. */
 async function modifier(f){occupe++;try{for(let n=0;;n++){const c=copie(etat.config);f(c);
   try{recevoir(await appel("/api/config",c,{"X-Version":etat.version}));return}
@@ -362,7 +394,7 @@ $("enregistrer").onclick=async function(){const faux=champs.find(n=>!n.checkVali
   try{await modifier(c=>{for(const[cle,v]of Object.entries(envoi)){if(cle==="volume.alarme"&&!sait("volumes")){c.volume={alarme:v,annonce:v,radio:v};continue}const[s,k]=cle.split(".");if(k)c[s]={...(s==="annonce"?{}:DEFAUTS[s]),...c[s],[k]:typeof v==="string"?v.trim():v};else c[s]=v}});
     for(const k in envoi)if(pareil(change[k],envoi[k]))delete change[k];document.activeElement.blur();reglages();dire(etat.connecte?"Réglages enregistrés.":"Réglages enregistrés. Le réveil n’est pas connecté : il les recevra à son retour.")}
   catch(e){dire(e.message,{faute:true})}finally{this.disabled=false;this.textContent="Enregistrer"}};
-addEventListener("beforeunload",e=>{if(Object.keys(change).length||edite&&!pareil(edite.r,edite.avant))e.preventDefault()});
+addEventListener("beforeunload",e=>{if(Object.keys(change).length||edite&&!pareil(edite.r,edite.avant)||reglee&&!pareil(reglee.r,reglee.avant))e.preventDefault()});
 
 /* icone de l'onglet : reveil noir a cadran blanc, ou l'inverse si l'appareil est en mode sombre */
 const lienIcone=tous("link[rel=icon]")[0],iconeNoire=lienIcone.href,sombre=matchMedia("(prefers-color-scheme:dark)"),INVERSE={"%231b1b20":"%23ffffff","%23ffffff":"%231b1b20","%23d5142b":"%23ff3b52"};
@@ -376,11 +408,12 @@ function onglet(){const s=etat?.sonneries[0],d=s&&new Date(s.instant*1000),nom=e
   const titre=t?t+" · Rebonjour":"Rebonjour";if(document.title!==titre)document.title=titre}
 function bandeau(){onglet();const c=joignable&&etat?.connecte;$("lien").className="lien "+(c?"oui":"non");$("lien").lastChild.textContent=!joignable?"Serveur injoignable":c?"Réveil connecté":"Réveil absent";
   $("avis").hidden=!!c;$("avis").textContent=!joignable?"Le serveur ne répond pas. Les alarmes déjà reçues par le réveil sonneront quand même.":"Le réveil n’est pas connecté. Les alarmes déjà reçues sonneront ; les changements partiront à son retour.";
-  tous("[data-action],#journalRts,.station:not(.ajout),#parler .bouton,#commande .bouton,#phrases button,#motOui,#eEssai").forEach(b=>b.disabled=!c)}
+  tous("[data-action],#journalRts,.station:not(.ajout),#parler .bouton,#commande .bouton,#phrases button,#motOui,#eEssai,.lancer").forEach(b=>b.disabled=!c)}
 function recevoir(d){const avant=etat;etat=d;if(d.reveil&&!choix)retenir(d.reveil);selecteur(d);rubriquesDuServeur(d);bandeau();prochaine();ecoute();
   if(!avant||!pareil([avant.config,avant.sonneries,avant.connecte],[d.config,d.sonneries,d.connecte]))liste();
   for(const k in change)if(pareil(change[k],lu(k)))delete change[k];reglages();
-  if(!avant||!pareil(avant.agendas,d.agendas))$("agendas").replaceChildren(...d.agendas.length?d.agendas.map(a=>el("div",{className:"ligne entre"},el("span",{textContent:a.nom}),el("button",{type:"button",className:"texte",textContent:"Retirer",onclick(){if(confirm("Retirer l’agenda « "+a.nom+" » ? Il faudra recoller son lien pour le remettre."))agir("/api/agenda/retirer",{id:a.id},"Agenda retiré.")}}))):[el("span",{className:"doux",textContent:"Aucun agenda."})]);
+  if(!avant||!pareil(avant.agendas,d.agendas))$("agendas").replaceChildren(...d.agendas.length?d.agendas.map(a=>el("div",{className:"ligne entre"},el("span",{textContent:a.nom}),el("button",{type:"button",className:"texte",textContent:"Retirer",onclick(){if(confirm("Retirer l’agenda « "+a.nom+" » ? Il faudra recoller son lien pour le remettre."))agir("/api/agenda/retirer",{id:a.id},"Agenda retiré.")}}))):[el("span",{className:"doux",textContent:sait("routines")?"Aucun. Un agenda s’ajoute dans une routine.":"Aucun agenda."})]);
+  if(!avant||!pareil([routines(avant),avant.config.reveils,avant.stations,avant.agendas,lieuDe(avant),avant.config.routine_defaut,avant.connecte],[routines(d),d.config.reveils,d.stations,d.agendas,lieuDe(d),d.config.routine_defaut,d.connecte]))listeRoutines();
   $("nomsAgendas").textContent=d.agendas.length?"Lus dans Home Assistant : "+d.agendas.map(a=>a.nom).join(", ")+".":"Aucun agenda trouvé dans Home Assistant.";
   if(d.vacances_regions){const n=$("region");if(n.options.length!==d.vacances_regions.length+1)n.replaceChildren(...[["","Aucun"],...d.vacances_regions].map(([v,t])=>el("option",{value:v,textContent:t})));if(!n.disabled)n.value=d.vacances_region;const v=d.vacances[0];
     $("aideRegion").textContent=avisRegion||(v?v[2]+" : "+(v[0]<=iso(new Date())?"jusqu’à la reprise du ":"du "+v[0].slice(8)+"."+v[0].slice(5,7)+", reprise le ")+v[1].slice(8)+"."+v[1].slice(5,7)+". ":"")+(avisRegion?"":"Chaque alarme répétée peut ensuite être réglée pour ne pas sonner ces jours-là.")}
@@ -405,7 +438,7 @@ function liste(){const r=[...etat.config.reveils].sort((a,b)=>passee(a)-passee(b
   const cartes=r.map(r=>{const eteinte=r.actif===false||passee(r),[t,c]=statut(r),rep=repetition(r);
     const inter=el("input",{type:"checkbox",className:"inter",role:"switch",checked:!eteinte,disabled:passee(r),"aria-label":"Alarme de "+r.heure+", "+rep,async onchange(){const v=this.checked;this.disabled=true;
       try{await modifier(c=>{const x=c.reveils.find(x=>x.nom===r.nom);if(x)x.actif=v});dire(bilanAlarme(r.nom))}catch(e){dire(e.message,{faute:true});liste()}}});
-    const details=[r.radio?nomRadio(r.radio):SONS[(r.son||1)-1]];if(r.train)details.push("train de "+r.train.heure+" pour "+r.train.destination);if(r.voiture)details.push("voiture à "+r.voiture.heure+" pour "+r.voiture.destination);if(r.hors_vacances&&!("date"in r)&&etat.vacances?.length)details.push("sauf vacances");if(r.condition)details.push(effet(r.condition));const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));
+    const details=[r.radio?nomRadio(r.radio):SONS[(r.son||1)-1]];if(r.train)details.push("train de "+r.train.heure+" pour "+r.train.destination);if(r.voiture)details.push("voiture à "+r.voiture.heure+" pour "+r.voiture.destination);if(r.hors_vacances&&!("date"in r)&&etat.vacances?.length)details.push("sauf vacances");if(routineDe(r)){const x=(!("date"in r)&&r.routine_sauf||[]).filter(j=>r.jours.includes(j));details.push("puis "+nomRoutine(routineDe(r))+(x.length?" (sauf "+courts(x)+")":""))}if(r.condition)details.push(effet(r.condition));const sauf=(r.sauf||[]).filter(d=>d>=iso(new Date()));
     if(sauf.length)details.push("sauf le "+sauf.map(d=>+d.slice(8)+"."+d.slice(5,7)).join(", "));
     return el("div",{className:"carte alarme"+(eteinte?" eteinte":"")},el("button",{type:"button",className:"ouvre","aria-label":"Modifier l’alarme de "+r.heure+", "+rep,onclick(){editer(r)}},el("span",{className:"h",textContent:r.heure}),
       el("span",{className:"serre"},el("span",{className:"quand",textContent:rep}),el("span",{className:"doux petit",textContent:details.join(" · ")}),el("span",{className:"etat "+c,textContent:t}))),inter)});
@@ -422,11 +455,13 @@ const D=$("editeur");
 function sonneries(){const o=SONS.map((n,i)=>el("option",{value:i+1,textContent:n}));
   $("eSon").replaceChildren(...etat?.capacites?.includes("alarme-radio")?[el("optgroup",{label:"Sonneries"},...o),el("optgroup",{label:"Radios"},...etat.stations.map(([k,n])=>el("option",{value:"radio:"+k,textContent:n})))]:o)}$("eEffet").append(...EFFETS.map(([v,n])=>el("option",{value:v,textContent:n})));
 $("eJours").append(...J.map((j,i)=>el("button",{type:"button",textContent:j[0].toUpperCase(),"aria-label":JOURS[i],onclick(){edite.r.jours=J.filter(x=>x===j?!edite.r.jours.includes(j):edite.r.jours.includes(x));editeur()}})));
+$("eSansRoutine").append(...J.map((j,i)=>el("button",{type:"button",textContent:j[0].toUpperCase(),"aria-label":JOURS[i],onclick(){const r=edite.r,v=r.routine_sauf||[],n=J.filter(x=>r.jours.includes(x)&&(x===j?!v.includes(j):v.includes(x)));if(n.length)r.routine_sauf=n;else delete r.routine_sauf;editeur()}})));
+$("eRoutine").onchange=function(){if(this.value)edite.r.routine=this.value;else{delete edite.r.routine;delete edite.r.routine_sauf}editeur()};
 $("eMeteo").append(...METEO.map(([v,i,n])=>el("label",{className:"tuile"},el("input",{type:"radio",name:"meteo",value:v,onchange(){if(v)edite.r.condition={si:v,effet:edite.r.condition?.effet??(v==="pluie"?"annuler":-15)};else delete edite.r.condition;editeur()}}),el("span",{},icone(i),n))));
-function editer(r){const neuve=!r;if(neuve)r={nom:"a"+Date.now().toString(36),actif:true,heure:"07:00",jours:J.slice(0,5)};
+function editer(r){const neuve=!r;if(neuve){r={nom:"a"+Date.now().toString(36),actif:true,heure:"07:00",jours:J.slice(0,5)};const o=routineParDefaut();if(o)r.routine=o.id}
   edite={neuve,r:copie(r),avant:copie(r),jours:"date"in r?J.slice(0,5):r.jours,tente:false};if(passee(r)){delete edite.r.date}
   if(!("date"in edite.r)&&!edite.r.jours){edite.r.date="";edite.r.date=prochaineDate(edite.r.heure)}
-  $("titreEditeur").textContent=neuve?"Nouvelle alarme":"Modifier l’alarme";$("eHeure").value=r.heure;$("eSauver").textContent="Enregistrer";$("eSauver").disabled=false;$("listeTrains").replaceChildren();sonneries();editeur();D.showModal();tous(".corps")[0].scrollTop=0}
+  $("titreEditeur").textContent=neuve?"Nouvelle alarme":"Modifier l’alarme";$("eHeure").value=r.heure;$("eSauver").textContent="Enregistrer";$("eSauver").disabled=false;$("listeTrains").replaceChildren();sonneries();$("eRoutine").replaceChildren(el("option",{value:"",textContent:"Rien"}),...routines().map(x=>el("option",{value:x.id,textContent:nomRoutine(x)[0].toUpperCase()+nomRoutine(x).slice(1)})));if(!routineDe(edite.r))for(const x of[edite.r,edite.avant]){delete x.routine;delete x.routine_sauf}editeur();D.showModal();tous(".corps")[0].scrollTop=0}
 function prochaineDate(h){const[a,b]=h.split(":").map(Number),n=new Date();return iso(plus(a*60+b>n.getHours()*60+n.getMinutes()?0:1))}
 function controle(){const r=edite.r;if(!r.heure)return"Choisissez une heure.";if("date"in r){if(!r.date)return"Choisissez une date.";if(!suivante({...r,sauf:[]}))return"Cette date et cette heure sont déjà passées."}else if(!r.jours.length)return"Choisissez au moins un jour.";
   if(r.train){if(!r.train.gare.trim()||!r.train.destination.trim())return"Indiquez le départ et l’arrivée, ou choisissez « Aucun » trajet.";if(!r.train.heure)return"Choisissez votre train.";if(r.train.heure<=r.heure)return"Ce train part avant l’alarme."}
@@ -438,6 +473,9 @@ function editeur(){const r=edite.r,une="date"in r;tous('[name=genre]').forEach(n
   const t=trajet(),auto=!!r.voiture;tous("[name=trajet]").forEach(n=>n.checked=n.value===moyen());$("zoneTrain").hidden=!t;$("eTrains").hidden=auto;$("zoneRoute").hidden=!auto;$("aideTrain").hidden=auto;
   if(t){for(const[i,k]of[["eGare","gare"],["eDestination","destination"]])if(document.activeElement!==$(i))$(i).value=t[k];if(auto&&document.activeElement!==$("eDepart"))$("eDepart").value=t.heure;$("sansCle").hidden=etat.voiture;$("eRoute").disabled=!etat.voiture||!t.gare||!t.destination||!t.heure;
     if(!edite.occupe)$("choixTrain").textContent=edite.avisTrain||(!auto&&t.heure?"Train de "+t.heure+" pour "+t.destination+".":"");tous("button",$("listeTrains")).forEach(b=>b.setAttribute("aria-pressed",b.dataset.depart===t.heure))}
+  if(une)delete r.routine_sauf;else if(r.routine_sauf){r.routine_sauf=r.routine_sauf.filter(j=>r.jours.includes(j));if(!r.routine_sauf.length)delete r.routine_sauf}
+  const o=routineDe(r),muets=r.routine_sauf||[];$("eRoutine").value=r.routine||"";$("aideRoutine").textContent=o?resumeRoutine(o):"Le réveil sonne, puis ne dit et ne joue rien."+(moyen()&&sait("telephone")?" L’état du trajet arrive sur le téléphone.":"");
+  $("zoneSansRoutine").hidden=!o||une;if(!une)tous("button",$("eSansRoutine")).forEach((b,i)=>{b.disabled=!r.jours.includes(J[i]);b.setAttribute("aria-pressed",muets.includes(J[i]))});$("aideSansRoutine").textContent=muets.length?"Le réveil sonne, puis ne dit et ne joue rien : "+courts(muets):"Touchez les jours où le réveil doit seulement sonner.";
   $("eSon").value=r.radio?"radio:"+r.radio:r.son||1;$("eEssai").parentNode.hidden=!!r.radio;tous("[name=meteo]").forEach(n=>n.checked=n.value===(r.condition?.si||""));$("zoneEffet").hidden=!r.condition;if(r.condition){$("eEffet").value=r.condition.effet;$("aideMeteo").textContent=AIDE[r.condition.si]+" Vérifié 10 minutes avant l’heure la plus proche. Si la météo est indisponible, l’alarme sonne à l’heure normale."}
   const enregistree=!edite.neuve&&pareil(r,edite.avant);$("zonePrevision").hidden=!r.condition||!enregistree||r.actif===false;$("zoneRetirer").hidden=edite.neuve;
   const faute=controle(),b=[];
@@ -478,6 +516,43 @@ tous("form",D)[0].onsubmit=async e=>{e.preventDefault();edite.tente=true;const f
   try{await modifier(c=>{const i=c.reveils.findIndex(x=>x.nom===r.nom);if(i<0)c.reveils.push(r);else c.reveils[i]=r});edite=null;D.close();dire(bilanAlarme(r.nom))}
   catch(x){$("bilan").replaceChildren(el("p",{className:"erreur",textContent:x.message}))}finally{b.disabled=false;b.textContent="Enregistrer"}};
 $("ajouter").onclick=()=>etat&&editer();
+
+/* routines */
+const R=$("fenetreRoutine"),lieuDe=d=>d?.config?.annonce?.lieu;let reglee=null;
+function resumeRoutine(r){const l=[],a=(etat.agendas||[]).filter(a=>r.agendas?.includes(a.id)).length;
+  if(r.annonce){l.push(lieuDe(etat)&&!r.ecran?"l’heure et la météo":"l’heure");if(a)l.push(a>1?a+" agendas":"l’agenda");if(r.ecran&&lieuDe(etat))l.push("la météo à l’écran")}if(r.journal&&sait("journal"))l.push("le journal RTS");if(r.radio)l.push(etat.stations.find(s=>s[0]===r.station)?.[1]||"la radio");
+  const t=l.join(", puis ").replace(/, puis (?=.*, puis )/g,", ");return t?t[0].toUpperCase()+t.slice(1)+".":"Rien n’est encore choisi."}
+function listeRoutines(){const l=routines(),plusieurs=sait("routine-defaut")&&l.length>1;$("zoneDefaut").hidden=!plusieurs;if(plusieurs){$("routineDefaut").replaceChildren(el("option",{value:"",textContent:"Aucune routine"}),...l.map(x=>el("option",{value:x.id,textContent:nomRoutine(x)[0].toUpperCase()+nomRoutine(x).slice(1)})));$("routineDefaut").value=routineParDefaut()?.id||""}
+  $("listeRoutines").replaceChildren(...l.length?l.map(r=>{const u=etat.config.reveils.filter(x=>x.routine===r.id&&x.actif!==false&&!passee(x)).map(x=>x.heure).sort();
+    return el("div",{className:"carte alarme"},el("button",{type:"button",className:"ouvre","aria-label":"Modifier la routine "+r.nom,onclick(){editerRoutine(r)}},el("span",{className:"serre",style:"grid-column:1/-1"},el("span",{className:"quand",textContent:r.nom}),el("span",{className:"doux petit",textContent:resumeRoutine(r)}),el("span",{className:"etat"+(u.length?" ok":""),textContent:u.length?(u.length>1?"Alarmes de ":"Alarme de ")+u.join(", "):"Aucune alarme active ne l’utilise"}))),
+      el("button",{type:"button",className:"bouton neutre lancer",textContent:"Lancer","aria-label":"Lancer maintenant la routine "+r.nom,onclick(){agir("/api/routine",{id:r.id},"Routine lancée sur le réveil.")}}))}):[el("div",{className:"carte serre"},el("h3",{textContent:"Aucune routine"}),el("p",{className:"doux",textContent:"Le réveil sonne, puis se tait. Touchez « Ajouter » pour en créer une."}))]);bandeau()}
+function editerRoutine(r){const neuve=!r,pris=q=>routines().some(x=>x.pour===q);if(neuve)r={id:"r"+Date.now().toString(36),nom:"",pour:!pris("moi")?"moi":"autre",mots:[],annonce:true,prenom:"",ecran:!!lieuDe(etat),agendas:[],journal:false,radio:false,station:lu("radio.station")};
+  reglee={neuve,r:copie(r),avant:copie(r)};$("titreRoutine").textContent=neuve?"Nouvelle routine":"Modifier la routine";tous("option",$("oPour")).forEach(o=>o.disabled=o.value!=="autre"&&routines().some(x=>x.pour===o.value&&x.id!==r.id));
+  $("oNom").value=r.nom;$("oMots").value=(r.mots||[]).join(", ");$("oPrenom").value=r.prenom||"";$("oLien").value="";$("avisAgenda").textContent="";$("oBilan").replaceChildren();$("oSauver").disabled=false;$("oSauver").textContent="Enregistrer";$("zoneRetirerRoutine").hidden=neuve;routineAffichee();R.showModal();tous(".corps",R)[0].scrollTop=0}
+function routineAffichee(){const r=reglee.r,l=lieuDe(etat);$("oPour").value=r.pour;$("oAnnonce").checked=!!r.annonce;$("zoneParole").hidden=!r.annonce;$("oEcran").checked=!!r.ecran;$("oEcran").disabled=!l;$("oAideEcran").textContent=l?"Sur l’écran rond, pendant qu’il parle.":"Choisissez d’abord une commune dans l’onglet Matin.";
+  $("oJournal").checked=!!r.journal;$("oRadio").checked=!!r.radio;$("zoneStation").hidden=!r.radio;$("oStation").value=r.station||lu("radio.station");$("oMots").placeholder=r.pour==="moi"?"mon mari, papa":r.pour==="nous"?"la famille":"ma femme, maman";
+  $("aideMots").textContent=(r.pour==="moi"?"« Ma routine » est déjà compris. ":r.pour==="nous"?"« Nous » et « notre routine » sont déjà compris. ":"Le nom suffit : « réveille "+(r.nom.trim()||"Camille")+" demain à 7 heures ». ")+"Séparez les autres par une virgule.";
+  $("oAgendas").replaceChildren(...(etat.agendas||[]).length?etat.agendas.map(a=>el("label",{className:"ligne entre"},el("span",{textContent:a.nom}),el("input",{type:"checkbox",className:"inter",role:"switch",checked:!!r.agendas?.includes(a.id),onchange(){r.agendas=(r.agendas||[]).filter(i=>i!==a.id);if(this.checked)r.agendas.push(a.id)}}))):[el("span",{className:"doux",textContent:"Aucun agenda."})])}
+const fautive=t=>$("oBilan").replaceChildren(...t?[el("p",{className:"erreur",textContent:t})]:[]);
+$("oPour").onchange=function(){const r=reglee.r;r.pour=this.value;if(r.pour==="nous"&&!r.nom.trim())$("oNom").value=r.nom="Ensemble";routineAffichee()};
+$("oNom").oninput=function(){reglee.r.nom=this.value;fautive();routineAffichee()};$("oMots").oninput=function(){reglee.r.mots=this.value.split(",").map(m=>m.trim()).filter(Boolean);fautive()};$("oPrenom").oninput=function(){reglee.r.prenom=this.value};
+for(const[i,k]of[["oAnnonce","annonce"],["oEcran","ecran"],["oJournal","journal"],["oRadio","radio"]])$(i).onchange=function(){reglee.r[k]=this.checked;if(k==="radio"&&!reglee.r.station)reglee.r.station=lu("radio.station");routineAffichee()};
+$("oStation").onchange=function(){reglee.r.station=this.value};$("oLien").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("oAjouterAgenda").click()}};
+$("oAjouterAgenda").onclick=async function(){const lien=$("oLien").value.trim(),moi=reglee,b=this;if(!lien)return $("oLien").focus();b.disabled=true;$("avisAgenda").textContent="Lecture de l’agenda…";const connus=etat.agendas.map(a=>a.id);
+  try{const d=await appel("/api/agenda",{lien});recevoir(d);if(reglee!==moi)return;const n=d.agendas.filter(a=>!connus.includes(a.id));moi.r.agendas=[...moi.r.agendas||[],...n.map(a=>a.id)];$("oLien").value="";$("avisAgenda").textContent=n.length?"Agenda ajouté à cette routine. Il reste à l’enregistrer.":"Cet agenda est déjà dans la liste.";routineAffichee()}
+  catch(e){if(reglee===moi)$("avisAgenda").textContent=e.message}finally{b.disabled=false}};
+const fermerRoutine=()=>{if(pareil(reglee.r,reglee.avant)||confirm("Fermer sans enregistrer vos changements ?")){reglee=null;R.close()}};
+$("oAnnuler").onclick=fermerRoutine;R.oncancel=e=>{e.preventDefault();fermerRoutine()};R.onclick=e=>{if(e.target===R)fermerRoutine()};
+$("oRetirer").onclick=async()=>{const r=reglee.avant,place=routines().findIndex(x=>x.id===r.id),u=etat.config.reveils.filter(x=>x.routine===r.id),defaut=etat.config.routine_defaut===r.id;if(!confirm("Supprimer la routine « "+r.nom+" » ?"+(u.length?" Les alarmes qui l’utilisent sonneront toujours, sans rien ensuite.":"")))return;
+  try{await modifier(c=>{c.routines=(c.routines||[]).filter(x=>x.id!==r.id);if(c.routine_defaut===r.id)delete c.routine_defaut;for(const x of c.reveils)if(x.routine===r.id){delete x.routine;delete x.routine_sauf}});reglee=null;R.close();dire("Routine « "+r.nom+" » supprimée.",{nom:"Remettre",action:()=>modifier(c=>{c.routines.splice(place,0,r);if(defaut)c.routine_defaut=r.id;for(const x of u){const y=c.reveils.find(y=>y.nom===x.nom);if(y&&!y.routine){y.routine=r.id;if(x.routine_sauf&&!("date"in y))y.routine_sauf=x.routine_sauf}}}).catch(e=>dire(e.message,{faute:true}))})}catch(e){fautive(e.message)}};
+tous("form",R)[0].onsubmit=async e=>{e.preventDefault();const r=copie(reglee.r),b=$("oSauver");r.nom=r.nom.trim();r.prenom=(r.prenom||"").trim();if(!r.nom){$("oNom").focus();return fautive("Donnez un nom à cette routine.")}
+  b.disabled=true;b.textContent="Enregistrement…";try{await modifier(c=>{c.routines=c.routines||[];const i=c.routines.findIndex(x=>x.id===r.id);if(i<0)c.routines.push(r);else c.routines[i]=r});const neuve=reglee?.neuve;reglee=null;R.close();const sans=etat.config.reveils.filter(x=>!routineDe(x)&&!passee(x)).map(x=>x.nom);
+  /* la premiere : sans doute pour toutes les alarmes deja la */
+  if(neuve&&routines().length===1&&sans.length&&r.pour!=="autre")dire("Routine enregistrée. La joindre aux alarmes déjà réglées ?",{nom:"Joindre",action:()=>modifier(c=>{for(const x of c.reveils)if(sans.includes(x.nom)&&!x.routine)x.routine=r.id}).then(()=>dire("Routine jointe à vos alarmes.")).catch(e=>dire(e.message,{faute:true}))});
+  else dire("Routine enregistrée."+(neuve?" Choisissez-la maintenant dans une alarme.":""))}
+  catch(x){fautive(x.message)}finally{b.disabled=false;b.textContent="Enregistrer"}};
+$("routineDefaut").onchange=function(){const v=this.value;modifier(c=>{if(v)c.routine_defaut=v;else delete c.routine_defaut}).then(()=>dire("Réglage enregistré.")).catch(e=>{dire(e.message,{faute:true});listeRoutines()})};
+$("ajouterRoutine").onclick=()=>etat&&(routines().length<8?editerRoutine():dire("Huit routines au plus.",{faute:true}));
 
 /* ecouter */
 let stationsVues="";

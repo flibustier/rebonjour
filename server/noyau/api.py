@@ -12,13 +12,14 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 from .francais import JOURS
 from .liaison import Requete, verifier
 from .outils import Refus
+from .routines import par_defaut
 from .sonneries import heure, unique
 
 
 def en_anglais(alarme):
     """Une alarme des réglages, telle que l'API la montre."""
     d = {"id": alarme["nom"], "time": alarme["heure"], "sound": f"sound_{alarme.get('son', 1)}",
-         "radio": alarme.get("radio"), "on": alarme.get("actif", True)}
+         "radio": alarme.get("radio"), "routine": alarme.get("routine"), "on": alarme.get("actif", True)}
     return {**d, "date": alarme["date"]} if "date" in alarme else {
         **d, "days": [JOURS.index(j) for j in alarme["jours"]]}
 
@@ -61,6 +62,9 @@ def ajouter(reveil, d):
         alarme["date"] = (maintenant.date() + dt.timedelta(days=demain)).isoformat()
     with reveil.verrou:
         config = reveil.copie_config()
+        routine = d["routine"] if "routine" in d else (par_defaut(config) or {}).get("id")
+        if routine:
+            alarme["routine"] = routine
         config["reveils"].append(alarme)
         reveil.enregistrer(config)
     return en_anglais(alarme)
