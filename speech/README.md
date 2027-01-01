@@ -66,8 +66,17 @@ speech/app/build.sh
 adb install -r -g speech/app/build/oreille.apk
 adb shell settings put global oreille 192.168.1.10:18320
 adb shell settings put secure voice_recognition_service ovh.cracking.oreille/.Oreille
+adb shell "settings put secure voice_interaction_service ''"
 adb reboot
 ```
+
+**Check after the restart**, or the sound may still go to Google without a sign:
+
+```bash
+adb shell settings get secure voice_recognition_service    # must say ovh.cracking.oreille/.Oreille
+```
+
+The empty `voice_interaction_service` (Google's assistant) is needed. At each start, before the user's data is unlocked, Android checks that both services exist. It does not see Google's assistant yet, so it puts both settings back to Google. For the same reason, the app is declared `directBootAware`. The first version of this page did not have these two things: the clock went back to Google at the first restart. If you installed version 2 of the app, install version 3 and do the steps again.
 
 `192.168.1.10` is your server. `-g` gives the microphone permission. Restart the clock when no alarm is near.
 
