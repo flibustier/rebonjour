@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Oreille" android:allowBackup="false">
-        <service android:name=".Oreille" android:exported="true" android:label="Oreille (serveur local)">
+        <service android:name=".Oreille" android:exported="true" android:directBootAware="true" android:label="Oreille (serveur local)">
             <intent-filter>
                 <action android:name="android.speech.RecognitionService" />
                 <category android:name="android.intent.category.DEFAULT" />
