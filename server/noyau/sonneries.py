@@ -13,7 +13,8 @@ from .francais import JOURS
 HORIZON = 7  # jours envoyés d'avance : le réveil sonne même si ce serveur est arrêté
 
 # base : nom et heure normale, ce qui ne change pas quand la sonnerie est décalée. nom : None pour un rappel ou un essai.
-Sonnerie = namedtuple("Sonnerie", "id instant base nom normal son radio repetee")
+# origine : nom de l'alarme qu'un rappel prolonge (`normal` est alors son heure à elle).
+Sonnerie = namedtuple("Sonnerie", "id instant base nom normal son radio repetee origine", defaults=(None,))
 
 
 def heure(texte):

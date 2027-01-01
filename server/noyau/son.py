@@ -15,7 +15,7 @@ VOLUMES = {"alarme": 4, "annonce": 2, "radio": 2}  # niveaux de 0 à 7
 MONTER, BAISSER, MAXIMUM, MINIMUM = 78020, 78021, 78023, 78024
 JOUER, TOUT_ARRETER, ROUTINE = 78010, 102, 80100
 DUREES = (15, 30, 60, 120)
-RADIO = {"station": "", "apres": False, "journal": False, "minutes": 30}
+RADIO = {"station": "", "minutes": 30}
 VOLUME_AVANCE = 120  # secondes : le temps de recommencer après une coupure du Wi-Fi
 
 

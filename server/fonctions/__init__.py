@@ -70,8 +70,9 @@ class Fonction:
     # Matin
     RANG_MATIN = 50
 
-    def au_matin(self, maintenant, ecran):
-        """Étapes à ajouter à la routine du matin, dans l'ordre des RANG_MATIN. `ecran` : montrer plutôt que dire."""
+    def au_matin(self, maintenant, routine):
+        """Étapes à ajouter après l'alarme, dans l'ordre des RANG_MATIN. `routine` : celle de l'alarme, avec ses
+        réglages (voir ../noyau/routines.py) ; `routine.get("ecran")` : montrer plutôt que dire."""
         return []
 
     # Voix

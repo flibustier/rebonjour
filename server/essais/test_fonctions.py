@@ -18,7 +18,7 @@ from unittest import mock
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ICI, ".."))
 
-from noyau import flux, outils, page, son, sonneries  # noqa: E402
+from noyau import flux, outils, page, routines, son, sonneries  # noqa: E402
 from noyau import reveil as reveil_  # noqa: E402
 from noyau.francais import simplifier  # noqa: E402
 from noyau.serveur import Serveur  # noqa: E402
@@ -32,6 +32,12 @@ import modeles_ia  # noqa: E402
 outils.journal.__globals__["print"] = lambda *a, **k: None  # silence
 SAMEDI = dt.datetime(2026, 12, 26, 18, 30).timestamp()  # samedi soir
 SEMAINE = {"nom": "s", "heure": "07:20", "jours": ["lun", "mar", "mer", "jeu", "ven"]}
+# Alex a le réveil, Camille aussi, et une routine commune.
+ALEX = {"id": "a", "nom": "Alex", "pour": "moi", "mots": ["mon mari"], "annonce": True, "prenom": "Alex", "agendas": ["a1"],
+        "journal": True, "radio": True, "station": "franceculture"}
+CAMILLE = {"id": "c", "nom": "Camille", "pour": "autre", "mots": ["ma femme", "mon épouse"], "annonce": True,
+           "agendas": ["a2"], "radio": True, "station": "nova"}
+ENSEMBLE = {"id": "e", "nom": "Ensemble", "pour": "nous", "annonce": True, "agendas": ["a1", "a2"]}
 CONF = {**DEFAUTS, "clocks": {"TEST": "Noir"}, "public_url": "http://127.0.0.1:1",
         "settings": {**DEFAUTS["settings"], "timezone": "Europe/Zurich"},
         "radios": lire_radios(os.path.join(ICI, "..", "radios.json"))}
@@ -115,7 +121,7 @@ class Alarmes(Essai):
         """Ce serveur annonce ce qu'il sait faire ; la notification seulement avec Home Assistant."""
         self.assertNotIn("telephone", self.reveil.etat()["capacites"])
         self.reveil.f.maison.centrale.jeton = "x"
-        self.assertLessEqual({"train", "voiture", "vacances", "silence", "telephone", "nuit", "meteo"},
+        self.assertLessEqual({"train", "voiture", "vacances", "routines", "routine-defaut", "telephone", "nuit", "meteo"},
                              set(self.reveil.etat()["capacites"]))
 
     def test_reglages_refuses(self):
@@ -152,7 +158,7 @@ class FonctionCassee(Essai):
         self.assertIn("train", reveil.etat()["capacites"])
         reveil.interne(session, "STOP_ALARM", {})
         self.assertEqual(reveil.f.voix.comprendre("quel jour on est", SAMEDI)[0], "Nous sommes le samedi 26 décembre.")
-        self.assertTrue(reveil.f.matin.composer(SAMEDI)["speech"].startswith("Bonsoir. Il est 18 heures 30"))
+        self.assertTrue(reveil.f.matin.composer(SAMEDI, {})["speech"].startswith("Bonsoir. Il est 18 heures 30"))
 
 
 class Redemarrage(Essai):
@@ -177,10 +183,10 @@ class DisquePlein(Essai):
         self.reveil.envoyees = [sonneries.unique("essai", int(time.time()) - 5)]
         self.reveil.rappeler(self.reveil.session, "x")
         self.assertEqual(self.recus[-1]["action"], 120)
-        self.reveil.config["annonce"] = {"active": True}
+        self.reveil.config["routines"] = [ALEX]
         self.remplacer(matin, "lancer", lambda *a: None)
         self.reveil.interne(None, "STOP_ALARM", {})
-        self.assertTrue(self.reveil.f.matin.derniere)  # la routine part quand meme
+        self.assertTrue(self.reveil.f.matin.derniere[1])  # la routine part quand meme
 
 
 class Matinee(Essai):
@@ -188,7 +194,8 @@ class Matinee(Essai):
 
     def test_routine(self):
         """Meteo et rendez-vous a l'ecran, avec les etapes vides que leurs phrases font avancer."""
-        reveil = self.nouveau(annonce={"active": True, "ecran": True, "lieu": self.LIEU, "prenom": " Jon "})
+        reveil = self.nouveau(annonce={"lieu": self.LIEU})
+        routine = {**ALEX, "prenom": " Jon ", "ecran": True, "agendas": ["x"]}
         self.remplacer(meteo, "previsions", lambda lieu, jours: {
             "current": {"temperature_2m": 3.4, "weather_code": 3}, "daily": {
                 "weather_code": [3], "temperature_2m_max": [7.2], "temperature_2m_min": [-1.6],
@@ -199,32 +206,356 @@ class Matinee(Essai):
             f"BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:{dt.date.today():%Y%m%d}\r\nDTEND;VALUE=DATE:{demain:%Y%m%d}\r\n"
             f"SUMMARY:Jour {n}\r\nEND:VEVENT\r\n" for n in range(1, 8)) + "END:VCALENDAR")
         matin = dt.datetime(2026, 12, 28, 7, 20).timestamp()
-        routine = reveil.f.matin.composer(matin)
-        self.assertEqual((routine["action"], routine["speech"]), (80100, "Bonjour Jon. Il est 7 heures 20."))
-        self.assertEqual([e.get("action") or e["speech"] for e in routine["routine"]],
+        message = reveil.f.matin.composer(matin, routine)
+        self.assertEqual((message["action"], message["speech"]), (80100, "Bonjour Jon. Il est 7 heures 20."))
+        self.assertEqual([e.get("action") or e["speech"] for e in message["routine"]],
                          [400, ".", ".", 280, 1, 1, 1, 1, "Et 2 autres rendez-vous."])
-        self.assertEqual(routine["routine"][0]["city"], "Lyon")
-        reveil.config["annonce"]["ecran"] = False
-        dites = [e["speech"] for e in reveil.f.matin.composer(matin)["routine"]]
+        self.assertEqual(message["routine"][0]["city"], "Lyon")
+        routine["ecran"] = False
+        dites = [e["speech"] for e in reveil.f.matin.composer(matin, routine)["routine"]]
         self.assertIn("Dehors, il fait 3 degrés et le ciel est couvert.", dites[0])
         self.assertEqual(dites[1], "Toute la journée : Jour 1, Jour 2, Jour 3.")
 
     def test_meteo_en_panne(self):
-        reveil = self.nouveau(annonce={"active": True, "lieu": self.LIEU})
+        reveil = self.nouveau(annonce={"lieu": self.LIEU})
 
         def panne(*a):
             raise OSError("panne")
         self.remplacer(meteo, "previsions", panne)
-        self.assertEqual(reveil.f.matin.composer(SAMEDI)["routine"], [])
+        self.assertEqual(reveil.f.matin.composer(SAMEDI, ALEX)["routine"], [])
 
     def test_pas_apres_un_minuteur(self):
-        reveil = self.nouveau(annonce={"active": True})
+        reveil = self.nouveau(routines=[ALEX])
         for genre, lancee in (("api", False), ("essai", True)):
-            reveil.f.matin.derniere = 0
+            reveil.f.matin.derniere = None, 0
             reveil.envoyees = [sonneries.unique(genre, int(time.time()) - 5)]
             self.remplacer(matin, "lancer", lambda *a: None)
             reveil.f.matin.alarme_arretee()
-            self.assertEqual(bool(reveil.f.matin.derniere), lancee, genre)
+            self.assertEqual(bool(reveil.f.matin.derniere[1]), lancee, genre)
+
+
+class Routines(Essai):
+    """Une routine par personne, une commune, et des alarmes qui en ont une ou non."""
+
+    def setUp(self):
+        super().setUp()
+        self.maintenant = dt.datetime(2026, 12, 28, 5, 50, 30).timestamp()  # lundi
+        self.a_l_heure()
+        self.connecter()
+        self.faits = []
+        for module in (matin, son):
+            self.remplacer(module, "lancer", lambda f, *a: f(*a))
+        self.remplacer(time, "sleep", lambda s: None)
+        reveil, self.matin = self.reveil, self.reveil.f.matin
+        reveil.son.routine = lambda message, radio=None: self.faits.append((message["speech"].split(".")[0], radio))
+        reveil.son.jouer = lambda station=None: self.faits.append(station)
+        reveil.f.journal.jouer = lambda puis_radio=None: self.faits.append(("journal", puis_radio))
+        reveil.config = {"routines": [ALEX, CAMILLE, ENSEMBLE], "reveils": [
+            {"nom": "a", "heure": "05:50", "jours": ["lun", "mar", "mer"], "routine": "a", "routine_sauf": ["mar"]},
+            {"nom": "c", "heure": "07:00", "jours": ["lun", "mar"], "routine": "c"},
+            {"nom": "rien", "heure": "08:00", "jours": ["lun"]}]}
+        reveil.envoyees = reveil.calculer(dt.datetime(2026, 12, 28, 3).timestamp())
+
+    def arret(self, jour, heure, minute=0):
+        """Ce qui suit l'alarme arrêtée à ce moment-là."""
+        self.maintenant = dt.datetime(2026, 12, jour, heure, minute, 30).timestamp()
+        self.faits.clear()
+        self.reveil.interne(self.reveil.session, "STOP_ALARM", {})
+        return list(self.faits)
+
+    def test_chacun_la_sienne(self):
+        self.assertEqual(self.arret(28, 5, 50), [("Bonjour Alex", None), ("journal", "franceculture")])
+        self.assertEqual(self.arret(28, 5, 50), [])  # le même arrêt, signalé deux fois
+        self.assertEqual(self.arret(28, 7), [("Bonjour", "nova")])
+        self.assertEqual(self.arret(28, 8), [])
+        self.assertEqual(self.arret(29, 5, 50), [])  # mardi : exclu
+
+    def test_rappels(self):
+        """La routine suit l'alarme de départ, même après plusieurs rappels et des réglages enregistrés."""
+        for minute, ident in ((50, self.reveil.envoyees[0].id), (59, "inconnu")):
+            self.maintenant = dt.datetime(2026, 12, 28, 5, minute, 30).timestamp()
+            self.reveil.interne(self.reveil.session, "SNOOZE", {"uuid": ident})
+        self.maintenant = dt.datetime(2026, 12, 28, 6, 30).timestamp()  # il sonne depuis plus d'un quart d'heure
+        self.reveil.a_synchroniser = True
+        self.reveil.envoyer()
+        self.assertEqual(self.arret(28, 6, 31), [("Bonjour Alex", None), ("journal", "franceculture")])
+        reveil = self.reveil
+        self.assertEqual(self.nouveau().envoyees, reveil.envoyees)  # gardé après un redémarrage
+
+    def test_rappel_apres_minuit(self):
+        """Le jour qui compte est celui de l'alarme."""
+        self.reveil.config["reveils"] = [{"nom": "a", "heure": "23:55", "jours": ["lun"], "routine": "a", "routine_sauf": ["mar"]}]
+        self.maintenant = dt.datetime(2026, 12, 28, 23, 55, 30).timestamp()
+        self.reveil.envoyees = self.reveil.calculer(self.maintenant - 60)
+        self.reveil.interne(self.reveil.session, "SNOOZE", {"uuid": self.reveil.envoyees[0].id})
+        self.assertEqual(len(self.arret(29, 0, 5)), 2)
+
+    def test_meme_heure(self):
+        self.reveil.config["reveils"][2]["heure"] = "05:50"
+        self.reveil.envoyees = self.reveil.calculer(self.maintenant - 3600)
+        self.assertEqual(len(self.arret(28, 5, 50)), 2)
+
+    def test_arret_demande_annule_la_suite(self):
+        self.reveil.son.routine = lambda *a: self.reveil.son.arreter()
+        self.assertEqual(self.arret(28, 5, 50), [])
+
+    def test_station_retiree(self):
+        self.reveil.config["routines"] = [ALEX, {**CAMILLE, "station": "disparue"}]
+        self.reveil.config["radio"] = {"station": "fip"}
+        self.reveil.verifier(self.reveil.config)
+        self.assertEqual(self.arret(28, 7), [("Bonjour", "fip")])
+
+    def test_par_defaut(self):
+        for liste, choix, attendu in (([], None, None), ([ALEX], None, "a"), ([ENSEMBLE], "x", "e"), ([CAMILLE], None, None),
+                                      ([ALEX, CAMILLE], None, None), ([ALEX, CAMILLE], "a", "a"), ([ALEX, CAMILLE], "x", None)):
+            trouvee = routines.par_defaut({"routines": liste, "routine_defaut": choix})
+            self.assertEqual(trouvee and trouvee["id"], attendu, (liste, choix))
+
+    def test_essais(self):
+        """Écouter une sonnerie n'est suivi de rien ; l'essai complet, de la routine par défaut."""
+        self.reveil.config["routine_defaut"] = "a"
+        for choix, delai, suite in ((3, 20, 0), (None, 60, 2)):
+            self.reveil.envoyees, self.reveil.extra = [], []
+            self.reveil.essayer(choix)
+            self.maintenant += delai + 5
+            self.faits.clear()
+            self.reveil.interne(self.reveil.session, "STOP_ALARM", {})
+            self.assertEqual(len(self.faits), suite, choix)
+
+    def test_ma_routine_n_est_pas_celle_d_un_autre(self):
+        for liste, attendu in (([CAMILLE], ("inconnue", None)), ([ENSEMBLE], ("trouvee", ENSEMBLE)),
+                               ([ALEX], ("trouvee", ALEX)), ([ALEX, CAMILLE], ("trouvee", ALEX))):
+            self.assertEqual(routines.designer("lance ma routine", liste), attendu)
+        self.assertEqual(routines.designer("lance la routine de camille", [CAMILLE]), ("trouvee", CAMILLE))
+
+    def test_annonce_pendant_une_radio(self):
+        """La radio s'arrête d'abord : si le réveil la redemandait, la routine passerait pour finie."""
+        self.reveil.config["routine_defaut"] = "a"
+        for demande in (self.matin.annoncer, lambda: self.reveil.f.voix.ecouter("bonjour")):
+            self.faits.clear()
+            self.recus.clear()
+            self.reveil.son.ecoute = flux.Ecoute("nova")
+            demande()
+            self.assertIsNone(self.reveil.son.ecoute)
+            self.assertIn({"action": son.TOUT_ARRETER}, self.recus)
+            self.assertEqual(self.faits, [("Bonjour Alex", None)])  # ni journal ni radio
+
+    def test_annonce_pendant_une_parole(self):
+        """La demande la plus récente l'emporte."""
+        avant = self.reveil.son.coupures
+        with self.reveil.son.verrou:
+            self.matin.annoncer()
+        self.assertGreater(self.reveil.son.coupures, avant)  # celle qui parlait s'arrête
+        self.assertEqual(self.faits, [("Bonjour", None)])  # aucune routine par défaut : l'heure et la météo
+
+    def test_trajet_de_chacun(self):
+        """L'annonce de Camille ne parle pas du train d'Alex."""
+        trajet = {"gare": "A", "destination": "B", "heure": "23:58"}
+        self.reveil.config["reveils"][0]["train"] = trajet
+        self.maintenant = dt.datetime(2026, 12, 28, 5, 51).timestamp()
+        etat = train.Etat()
+        etat.situation = {**train.NORMAL, "part": self.maintenant + 3600}
+        self.reveil.f.train.etats = {(dt.date(2026, 12, 28), "A", "B", "23:58"): etat}
+        dites = [self.reveil.f.train.au_matin(self.maintenant, r) for r in (ALEX, CAMILLE, {})]
+        self.assertEqual([len(d) for d in dites], [1, 0, 0])
+        recus = []  # l'annonce demandée à la main en parle aussi
+        self.reveil.son.routine = lambda message, radio=None: recus.append(message["routine"])
+        self.matin.annoncer(routine=ALEX)
+        self.assertIn(dites[0][0], recus[0])
+
+    def test_agendas(self):
+        pages = {"1": "", "2": ""}
+
+        def ligne(heure, titre):
+            return f"BEGIN:VEVENT\nDTSTART:{dt.date.today():%Y%m%d}T{heure}00\nSUMMARY:{titre}\nEND:VEVENT\n"
+        self.maintenant = dt.datetime.combine(dt.date.today(), dt.time()).timestamp()
+        self.reveil.f.agenda.liste = [{"id": "a1", "nom": "x", "url": "1"}, {"id": "a2", "nom": "y", "url": "2"}]
+        self.remplacer(agenda, "telecharger", lambda url, jour: f"BEGIN:VCALENDAR\n{pages[url]}END:VCALENDAR")
+        self.remplacer(agenda.dt, "datetime", Minuit)
+        pages["2"] = ligne("2350", "Cinéma") + ligne("2355", "Glace")
+        pages["1"] = ligne("2352", "Dentiste")
+
+        def dits(routine):
+            return [e["speech"] for e in self.reveil.f.agenda.au_matin(self.maintenant, routine)]
+        self.assertEqual(dits(ALEX), ["Vous avez un rendez-vous aujourd'hui, à 23 heures 52 : Dentiste."])
+        self.assertEqual(dits(ENSEMBLE), ["Alex a un rendez-vous aujourd'hui, à 23 heures 52 : Dentiste.",
+                                          "Camille a 2 rendez-vous aujourd'hui. Le premier, à 23 heures 50 : Cinéma."])
+        self.assertEqual(dits({**ALEX, "agendas": []}), [])
+        montres = self.reveil.f.agenda.au_matin(self.maintenant, {**ENSEMBLE, "ecran": True})
+        self.assertEqual([e["event_name"] for e in montres[0]["events"]],
+                         ["Camille : Cinéma", "Alex : Dentiste", "Camille : Glace"])
+
+        def demander(phrase):
+            return self.reveil.f.voix.comprendre(phrase, self.maintenant)[0]
+        self.assertIn("Camille a", demander("quels sont nos rendez-vous"))
+        self.assertIn("Cinéma", demander("quels sont les rendez-vous de Camille"))
+        self.assertIn("Dentiste", demander("quels sont mes rendez-vous"))
+        self.reveil.f.agenda.liste.pop()
+        self.assertEqual(demander("quels sont les rendez-vous de Camille"),
+                         "Aucun agenda n'est relié à la routine de Camille.")
+
+    def test_designer(self):
+        for phrase, attendu in (
+                ("réveille-moi demain à 7 heures", ("rien", None)),
+                ("réveille-moi demain à 7 heures avec ma routine", ("trouvee", "a")),
+                ("réveille-moi à 7 h avec la routine d'Alex", ("trouvee", "a")),
+                ("réveille mon mari à 7 heures", ("trouvee", "a")),
+                ("réveille Camille demain à 7 heures", ("trouvee", "c")),
+                ("réveille ma femme demain à 7 heures", ("trouvee", "c")),
+                ("réveille Camille à 7 heures avec sa routine", ("trouvee", "c")),
+                ("réveille Camille à 7 heures avec ma routine", ("trouvee", "a")),
+                ("réveille-nous demain à 7 heures", ("trouvee", "e")),
+                ("réveille Alex et Camille à 7 heures", ("trouvee", "e")),
+                ("réveille-moi et ma femme à 7 heures", ("trouvee", "e")),
+                ("réveille ma femme et moi à 7 heures", ("trouvee", "e")),
+                ("réveille-moi à 7 heures avec notre routine", ("trouvee", "e")),
+                ("réveille-moi à 7 heures avec la routine commune", ("trouvee", "e")),
+                ("réveille Camille à 7 heures sans routine", ("sans", None)),
+                ("réveille-moi à 7 heures avec la routine de Paul", ("inconnue", None))):
+            sorte, routine = routines.designer(simplifier(phrase), self.reveil.config["routines"])
+            self.assertEqual((sorte, routine and routine["id"]), attendu, phrase)
+
+    def dire(self, phrase):
+        self.maintenant += 1
+        texte, _, ensuite = self.reveil.f.voix.comprendre(phrase, self.maintenant)
+        if ensuite:
+            ensuite()
+        return texte
+
+    def test_alarmes_par_la_voix(self):
+        self.maintenant = SAMEDI
+        self.reveil.config["reveils"] = []
+
+        def alarmes():
+            return [(a["heure"], a.get("routine")) for a in self.reveil.config["reveils"] if a["actif"]]
+        dire = self.dire
+        self.assertEqual(dire("réveille-moi demain à 7 heures"), "D'accord, je vous réveille demain à 7 heures.")
+        self.assertEqual(alarmes(), [("07:00", None)])
+        self.assertEqual(dire("réveille-moi demain à 7 heures avec ma routine"),
+                         "D'accord, je vous réveille demain à 7 heures avec la routine d'Alex.")
+        self.assertEqual(alarmes(), [("07:00", "a")])  # complétée, pas doublée
+        dire("réveille-moi demain à 7 heures sans routine")
+        self.assertEqual(alarmes(), [("07:00", None)])
+        self.assertIn("la routine de Camille", dire("réveille Camille demain à 8 heures"))
+        self.assertIn("la routine commune", dire("réveille-nous après-demain à 9 heures"))
+        self.assertIn("pas reconnu", dire("réveille-moi demain à 10 heures avec la routine de Paul"))
+        self.assertEqual(alarmes(), [("07:00", None), ("08:00", "c"), ("09:00", "e"), ("10:00", None)])
+        self.assertEqual(dire("à quelle heure est le réveil de Camille"),
+                         "La prochaine alarme avec la routine de Camille sonnera demain à 8 heures.")
+        self.assertIn("demain à 7 heures", dire("à quelle heure est mon réveil"))
+        self.assertIn("demain à 7 heures", dire("bonne nuit"))
+        self.assertIn("gardée", dire("annule la routine de l'alarme de demain"))
+        self.assertIn("8 heures avec la routine de Camille est annulée", dire("ne réveille pas Camille demain"))
+        self.assertIn("aucune alarme avec la routine de Camille", dire("annule le réveil de Camille demain"))
+        self.assertEqual(alarmes(), [("07:00", None), ("09:00", "e"), ("10:00", None)])
+        self.assertEqual(dire("annule toutes nos alarmes"), "1 alarme désactivée.")
+        self.assertEqual(dire("annule toutes les alarmes"), "2 alarmes désactivées.")
+
+    def test_sans_nommer_personne(self):
+        """Seule, la routine suit d'office ; à plusieurs, celle choisie sur la page."""
+        for liste, choix, attendue, dit in (([{**ALEX, "nom": "Ma routine"}], None, "a", "avec votre routine."),
+                                            ([ALEX, CAMILLE], "c", "c", "avec la routine de Camille."),
+                                            ([ALEX, CAMILLE], None, None, "7 heures.")):
+            self.maintenant = SAMEDI
+            self.reveil.config = {"routines": liste, "reveils": [], **({"routine_defaut": choix} if choix else {})}
+            self.assertTrue(self.dire("réveille-moi demain à 7 heures").endswith(dit))
+            self.assertEqual(self.reveil.config["reveils"][0].get("routine"), attendue)
+            self.dire("réveille-moi demain à 8 heures sans routine")
+            self.assertIsNone(self.reveil.config["reveils"][1].get("routine"))
+
+    def test_mes_alarmes(self):
+        """« Mes alarmes » laisse celles de l'autre personne, et la réponse le dit."""
+        def dire(phrase, *de):
+            self.maintenant = SAMEDI
+            self.reveil.config["reveils"] = [
+                {"nom": f"{r}{h}", "actif": True, "heure": f"{h:02}:00", "date": "2026-12-27", "routine": r or None}
+                for h, r in enumerate(de, 5)]
+            return self.dire(phrase), [a["nom"] for a in self.reveil.config["reveils"] if a["actif"]]
+        for phrase in ("annule toutes mes alarmes", "annule mes alarmes"):
+            self.assertEqual(dire(phrase, "c", "a", "e", "", "c"),
+                             ("3 alarmes désactivées. Il en reste avec la routine de Camille.", ["c5", "c9"]))
+        self.assertEqual(dire("annule mes alarmes de demain", "c", "a", "e")[1], ["c5"])
+        self.assertEqual(dire("annule toutes les alarmes", "c", "a", "e")[1], [])
+        self.assertEqual(dire("annule les deux alarmes de demain", "c", "a")[1], [])
+        for phrase in ("ne me réveille pas demain", "annule mon réveil"):
+            self.assertEqual(dire(phrase, "c", "a"),
+                             ("L'alarme prévue demain à 6 heures avec la routine d'Alex est annulée.", ["c5"]))
+        self.assertEqual(dire("annule mon réveil", "c"),
+                         ("Aucune alarme n'est prévue pour vous. Il en reste avec la routine de Camille.", ["c5"]))
+        self.assertEqual(dire("ne me réveille pas demain", "c"),
+                         ("Je ne trouve aucune alarme à ce moment-là. Il en reste avec la routine de Camille.", ["c5"]))
+        self.assertEqual(dire("à quelle heure est mon réveil", "c", "e")[0],
+                         "La prochaine alarme avec la routine commune sonnera demain à 6 heures.")
+
+    def test_annuler_un_rappel(self):
+        """Le rappel de Camille n'est pas à moi."""
+        self.reveil.config["reveils"] = self.reveil.config["reveils"][1:2]
+        self.maintenant = dt.datetime(2026, 12, 29, 7, 0, 30).timestamp()
+        self.reveil.envoyees = self.reveil.calculer(self.maintenant - 60)
+        self.reveil.interne(self.reveil.session, "SNOOZE", {"uuid": self.reveil.envoyees[0].id})
+        self.dire("annule mon réveil")
+        self.assertEqual(len(self.reveil.extra), 1)
+        self.dire("annule le réveil de Camille")
+        self.assertEqual(self.reveil.extra, [])
+
+    def test_lancer_par_la_voix(self):
+        self.dire("lance la routine de Camille")
+        self.assertEqual(self.faits, [("Bonjour", "nova")])
+        self.faits.clear()
+        self.dire("ma routine")
+        self.assertEqual(self.faits[-1], ("journal", "franceculture"))
+        self.assertEqual(self.dire("mets la routine de Paul"), "Je n'ai pas reconnu la routine.")
+        self.faits.clear()
+        self.dire("arrête la routine")
+        self.dire("bonjour")
+        self.assertEqual(self.faits, [("Bonjour", None)])
+
+    def test_une_alarme_qui_pourrait_ne_pas_sonner(self):
+        """Redemandée à la voix, elle est doublée : elle doit sonner."""
+        self.maintenant = SAMEDI
+        self.reveil.config["reveils"] = [{"nom": "x", "heure": "07:00", "date": "2026-12-27",
+                                          "condition": {"si": "neige", "effet": "annuler"}}]
+        self.dire("réveille-moi demain à 7 heures")
+        self.assertEqual(len(self.reveil.config["reveils"]), 2)
+
+    def test_reglages_refuses(self):
+        def refuse(*liste, **alarme):
+            with self.assertRaises((ValueError, KeyError, TypeError, AttributeError)):
+                self.reveil.enregistrer({"routines": list(liste), "reveils": [{**SEMAINE, **alarme}]})
+        refuse({**ALEX, "nom": " "})
+        refuse({**ALEX, "pour": "elle"})
+        refuse({**ALEX, "mots": "ma femme"})
+        refuse(ALEX, {**CAMILLE, "id": "a"})
+        refuse(ALEX, {**CAMILLE, "pour": "moi"})
+        refuse(ALEX, {**CAMILLE, "mots": ["Mon mari"]})
+        refuse(ALEX, routine="c")
+        refuse(ALEX, routine_sauf=["mercredi"])
+
+    def test_conversion(self):
+        ancien = {"annonce": {"active": True, "prenom": "Jon", "ecran": True, "lieu": {"nom": "Ici", "lat": 1, "lon": 2}},
+                  "radio": {"station": "fip", "apres": True, "journal": False, "minutes": 60}, "silence": ["lun", "dim"],
+                  "reveils": [{**SEMAINE, "routine_sauf": []}, {"nom": "soir", "heure": "18:00", "jours": ["lun"]},
+                              {"nom": "dimanche", "heure": "09:00", "date": "2026-12-27"}]}
+        avant = json.dumps(ancien)
+        neuf = routines.convertir(ancien, ["a1"])
+        self.assertEqual(json.dumps(ancien), avant)
+        self.assertEqual(neuf["routines"], [{
+            "id": "matin", "nom": "Ma routine", "pour": "moi", "mots": [], "annonce": True, "prenom": "Jon", "ecran": True,
+            "agendas": ["a1"], "journal": False, "radio": True, "station": "fip"}])
+        self.assertEqual([(a.get("routine"), a.get("routine_sauf")) for a in neuf["reveils"]],
+                         [("matin", ["lun"]), ("matin", None), (None, None)])
+        self.assertEqual((neuf["annonce"], neuf["radio"]), ({"lieu": ancien["annonce"]["lieu"]}, {"station": "fip", "minutes": 60}))
+        self.assertIs(routines.convertir(neuf, []), neuf)
+        self.assertEqual(routines.convertir({"reveils": [], "radio": {"station": "fip"}}, [])["routines"], [])
+        rien = {"reveils": [dict(SEMAINE)]}
+        self.assertIs(routines.convertir(rien, []), rien)
+
+
+class Minuit(dt.datetime):
+    """Il est toujours minuit : les rendez-vous du jour sont à venir."""
+    @classmethod
+    def now(cls, tz=None):
+        return dt.datetime.combine(dt.date.today(), dt.time())
 
 
 class AjoutDeRadio(Essai):
@@ -901,8 +1232,8 @@ class Train(Essai):
         super().setUp()
         self.a_l_heure()
         self.maintenant = SAMEDI
-        self.reveil.config = {"silence": ["mer"], "reveils": [
-            {"nom": "t", "heure": "05:50", "jours": ["lun", "mar", "mer"],
+        self.reveil.config = {"routines": [ALEX], "reveils": [
+            {"nom": "t", "heure": "05:50", "jours": ["lun", "mar", "mer"], "routine": "a", "routine_sauf": ["mer"],
              "train": {"gare": "A", "destination": "B", "heure": "06:38"}},
             {"nom": "sans train", "heure": "06:00", "jours": ["lun", "jeu"]}]}
         self.notifs, self.dits, self.donnees = [], [], {}
@@ -1030,8 +1361,8 @@ class Train(Essai):
         self.assertEqual((vue["nom"], vue["date"]), ("voix-1798311505159", "2026-12-28"))
         self.reveil.config["reveils"].pop()
         self.a("05:52")  # heure normale passee, sonnerie decalee a venir
-        instant, repetee = self.reveil.f.voix.annuler_prochaine(self.maintenant)
-        self.assertEqual((instant, repetee), (decalee.instant, True))
+        annulee = self.reveil.f.voix.annuler_prochaine(self.maintenant, voix.Demande("", self.reveil.config))
+        self.assertEqual((annulee.instant, annulee.repetee), (decalee.instant, True))
         self.assertEqual(self.reveil.config["reveils"][0]["sauf"], ["2026-12-28"])
 
     def test_train_puis_meteo(self):
@@ -1204,7 +1535,7 @@ class Train(Essai):
             with self.assertRaises(ValueError):
                 train.verifier({**alarme, "train": {**alarme["train"], **faux}})
         with self.assertRaises(ValueError):
-            self.reveil.enregistrer({"reveils": [], "silence": ["mercredi"]})
+            self.reveil.enregistrer({"reveils": [{**alarme, "routine_sauf": ["mercredi"]}]})
 
     def test_deux_trains(self):
         self.reveil.config["reveils"][1]["train"] = {"gare": "A", "destination": "B", "heure": "07:09"}
@@ -1227,15 +1558,14 @@ class Train(Essai):
         self.assertEqual(self.alarmes(dt.date(2027, 1, 10)), "11 05:50")
         self.assertEqual(self.reveil.f.vacances.etat(dt.datetime(2026, 12, 28).timestamp())["vacances"], [["2026-12-24", "2027-01-11", "Vacances d'hiver"]])
 
-    def test_matin_silencieux(self):
-        self.reveil.config["annonce"] = {"active": True}
-        mercredi = dt.datetime(2026, 12, 30, 5, 51)
-        self.maintenant = mercredi.timestamp()
-        self.assertTrue(self.reveil.f.matin.silencieux(self.maintenant))
-        self.assertFalse(self.reveil.f.matin.silencieux(self.maintenant - 86400))
-        self.assertFalse(self.reveil.f.matin.silencieux(self.maintenant + 12 * 3600))
-        self.reveil.f.matin.alarme_arretee()
-        self.assertEqual(self.reveil.f.matin.derniere, 0)  # rien n'a ete lance
+    def test_jour_sans_routine(self):
+        lancees = []
+        self.remplacer(matin, "lancer", lambda f, routine, *a: lancees.append(routine["id"]))
+        for jour in (30, 29):  # mercredi, puis mardi
+            self.maintenant = dt.datetime(2026, 12, jour, 5, 51).timestamp()
+            self.reveil.envoyees = self.reveil.calculer(self.maintenant - 300)
+            self.reveil.f.matin.alarme_arretee()
+            self.assertEqual(lancees, [] if jour == 30 else ["a"])
 
     def test_par_la_voix(self):
         ajoutees = []
@@ -1257,9 +1587,9 @@ class Voiture(Essai):
         super().setUp()
         self.a_l_heure()
         self.maintenant = SAMEDI
-        self.regle = {"nom": "v", "heure": "06:00", "jours": ["lun", "mar", "mer"],
+        self.regle = {"nom": "v", "heure": "06:00", "jours": ["lun", "mar", "mer"], "routine": "a", "routine_sauf": ["mer"],
                        "voiture": {"gare": "Ici", "destination": "La-bas", "heure": "07:00"}}
-        self.reveil.config = {"silence": ["mer"], "reveils": [self.regle]}
+        self.reveil.config = {"routines": [ALEX], "reveils": [self.regle]}
         self.notifs, self.dits, self.demandes, self.duree, self.arret = [], [], [], 30, None
         self.reveil.prevenir = lambda titre, texte, discret=False, sujet="": self.notifs.append(
             (titre, texte, discret))

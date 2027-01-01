@@ -162,11 +162,11 @@ class Meteo(Fonction):
 
     # Le matin et à la demande
 
-    def au_matin(self, maintenant, en_ecran):
+    def au_matin(self, maintenant, routine):
         if not self.lieu():
             return []
         message = ecran(self.lieu())
-        if not en_ecran:
+        if not routine.get("ecran"):
             return [{"speech": message["data"][0]["speech"]}]
         # Cet écran fait avancer la routine d'une étape ou de deux, selon la longueur de sa phrase. Deux « . » :
         # en double, le second est ignoré ; sinon, ils passent l'un après l'autre. Le compte est toujours bon.

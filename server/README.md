@@ -97,7 +97,7 @@ curl -X DELETE $A/alarms/<id>
 curl -H "$J" $A/response -d '{"action": 440, "city": "Tokyo", "timezone": "Asia/Tokyo"}'
 ```
 
-`days` go from `0` (Monday) to `6` (Sunday). `{"timestamp": …}`, in seconds, rings once at this exact time, without a morning routine: made for timers.
+`days` go from `0` (Monday) to `6` (Sunday). `{"timestamp": …}`, in seconds, rings once at this exact time, without a morning routine: made for timers. The other alarms get the [default routine](#after-an-alarm); `"routine": "<id>"` chooses another one, and `null` none.
 
 ## Plug in your own program
 
@@ -105,6 +105,16 @@ curl -H "$J" $A/response -d '{"action": 440, "city": "Tokyo", "timezone": "Asia/
 - `routine_url`: when someone stops an alarm, it receives `{"event": "alarm_stopped", "clock": "…"}`, and your answer replaces the morning routine of the page. `{}` means nothing to do.
 
 For a radio, `{"action": 78010, "radio": "fip"}` is enough, also inside a routine. [`home-assistant/`](../home-assistant/) answers both.
+
+## After an alarm
+
+Each alarm can have a **routine**, which starts when you stop it: the time, the weather, your events, your commute, the RTS news, then a radio. Make one for each person and one for both of you, in the « Matin » tab. An alarm without a routine only rings, and you can also leave out some days: the clock then says nothing at all, and the state of your commute goes to your phone.
+
+By voice, name the person: « réveille Camille demain à 7 heures », « réveille-nous à 8 heures », « réveille-moi à 7 heures avec ma routine », « sans routine ». « Lance ma routine » starts it now. The clock cannot tell who is speaking: « ma routine » is always the one marked « Moi » on the page.
+
+If you name nobody, a single routine is used as it is. With several, choose the default one on the page, or none.
+
+Settings from before these routines are converted when the server starts: one routine, given to every alarm, so that nothing changes in the morning. The old file is kept in `reveils.json.avant-routines`.
 
 ## When the server is down
 

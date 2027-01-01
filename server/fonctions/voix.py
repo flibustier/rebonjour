@@ -9,6 +9,7 @@ import random
 import re
 import time
 
+from noyau import routines
 from noyau.francais import (JOURS, SEMAINE, date_parlee, heure_parlee, lire_heure, lire_jour, moment_parle,
                             simplifier)
 from noyau.son import lire_volumes
@@ -99,6 +100,48 @@ def preparer_alarme(t, maintenant):
             f"D'accord, je vous réveille {moment_parle(quand.timestamp(), maintenant)}.")
 
 
+def ajouter_alarme(config, champs, maintenant):
+    """Ajoute l'alarme, ou complète la même si elle existe déjà (« avec ma routine », dit ensuite). Celles qui
+    pourraient ne pas sonner sont laissées : mieux vaut sonner deux fois."""
+    deja = next((a for a in config["reveils"] if a.get("actif", True) and a["heure"] == champs["heure"]
+                 and all(a.get(c) == champs.get(c) for c in ("date", "jours"))
+                 and not any(a.get(c) for c in ("condition", "hors_vacances", "sauf"))), None)
+    if deja is None:
+        deja = {"nom": f"voix-{int(maintenant * 1000)}", "actif": True}
+        config["reveils"].append(deja)
+    deja.update(champs)
+    if "routine" in champs:
+        deja.pop("routine_sauf", None)
+        if champs["routine"] is None:
+            del deja["routine"]
+
+
+class Demande:
+    """De qui parle une phrase, et donc de quelles alarmes : toutes, celles d'une personne, ou les miennes."""
+
+    def __init__(self, t, config):
+        self.config, liste = config, config.get("routines", [])
+        self.sorte, self.citee = routines.designer(t, liste)
+        self.avec = f" avec {routines.dite(self.citee)}" if self.citee else ""
+        self.voulues, self.reste = {self.citee["id"]} if self.citee else None, ""
+        autres = [r for r in liste if r["pour"] == "autre"]
+        if not self.citee and autres and re.search(r"\b(mon|mes|me)\b", t):
+            # « mes alarmes » : pas celles de quelqu'un d'autre, et on le dit.
+            self.voulues = {None, *(r["id"] for r in liste if r["pour"] != "autre")}
+            self.reste = f" Il en reste avec {' ou '.join(map(routines.dite, autres))}."
+
+    def concerne(self, sonnerie):
+        if self.voulues is None:
+            return True
+        routine, _ = routines.jointe(self.config, sonnerie)
+        return (routine["id"] if routine else None) in self.voulues
+
+    def nommer(self, sonnerie):
+        """À plusieurs, dire de qui est l'alarme : une erreur s'entend tout de suite."""
+        routine, _ = routines.jointe(self.config, sonnerie)
+        return f" avec {routines.dite(routine)}" if routine and len(self.config["routines"]) > 1 else ""
+
+
 class Voix(Fonction):
     nom = "voix"
 
@@ -170,20 +213,34 @@ class Voix(Fonction):
         return [(10, self.alarmes), (22, self.impolitesse), (40, self.arret), (45, self.volume),
                 (60, self.conversation)]
 
-    def prochaine(self, maintenant):
-        prevues = self.reveil.prevues(maintenant)
-        return (f"Prochaine alarme {moment_parle(prevues[0].instant, maintenant)}." if prevues
-                else "Aucune alarme n'est prévue.")
+    def chercher(self, maintenant, demande, jour=None, heure=None):
+        """La première sonnerie qui convient, ou None."""
+        for s in self.reveil.prevues(maintenant):
+            quand = dt.datetime.fromtimestamp(s.instant)
+            if ((jour is None or quand.date() == jour) and (heure is None or (quand.hour, quand.minute) == heure)
+                    and demande.concerne(s)):
+                return s
+        return None
+
+    def prochaine(self, maintenant, demande):
+        s = self.chercher(maintenant, demande)
+        if s:
+            return f"La prochaine alarme{demande.nommer(s)} sonnera {moment_parle(s.instant, maintenant)}."
+        reste = demande.reste if self.reveil.prevues(maintenant) else ""
+        return f"Aucune alarme{demande.avec} n'est prévue{' pour vous' if reste else ''}.{reste}"
 
     def alarmes(self, t, phrase, maintenant):
         alarme = re.search(r"\b(alarmes?|reveils?|reveille|sonne|sonner|sonnerie|rappel)\b", t)
+        routine = re.search(r"\broutine\b", t)
         if alarme and re.search(r"\b(annule|annuler|supprime|supprimer|enleve|enlever|desactive|"
-                                r"desactiver|retire|retirer|ne me reveille pas|ne sonne pas)\b", t):
+                                r"desactiver|retire|retirer|ne (\w+ )?(reveille|sonne)[sz]? (pas|plus))\b", t):
+            if routine:  # annuler la sonnerie serait un réveil manqué
+                return "L'alarme est gardée. Pour changer sa routine, modifiez-la sur la page de réglage.", None, None
             return self.annuler(t, maintenant), None, None
         if alarme and re.search(r"\b(quelle|quelles|quand|quel|est ce que|ai je|prochaine?)\b", t):
-            return self.prochaine(maintenant), None, None
+            return self.prochaine(maintenant, Demande(t, self.reveil.config)), None, None
         if re.search(r"\b(reveille|reveiller|reveillez)\b", t) or (
-                alarme and (lire_heure(t) or re.search(r"\bdans (une|\d)", t))):
+                (alarme or routine) and (lire_heure(t) or re.search(r"\bdans (une|\d)", t))):
             return self.ajouter(t, maintenant), None, None
         return None
 
@@ -192,76 +249,92 @@ class Voix(Fonction):
             avant, du_train, apres = (re.split(r"( (?:pour )?(?:mon|le|du) train\b)", t, maxsplit=1) + ["", ""])[:3]
             champs, confirmation = preparer_alarme(avant, maintenant)
             habituel = next((x["train"] for x in reversed(self.reveil.config["reveils"]) if x.get("train")), None)
+            ajout = ""
             if du_train and habituel:
                 precise = lire_heure(apres)
                 train = {**habituel, **({"heure": "%02d:%02d" % precise} if precise else {})}
                 trains.verifier({**champs, "train": train})
                 champs["train"] = train
-                confirmation += f" Je surveille le train de {heure_parlee(*map(int, train['heure'].split(':')))}."
+                ajout = f" Je surveille le train de {heure_parlee(*map(int, train['heure'].split(':')))}."
         except ValueError as erreur:
             dit = str(erreur)
             return dit[0].upper() + dit[1:]
         reveil = self.reveil
         with reveil.verrou:
             config = reveil.copie_config()
+            sorte, routine = routines.designer(t, config.get("routines", []))
+            if sorte == "rien":
+                routine = routines.par_defaut(config)
+            if routine:
+                champs["routine"] = routine["id"]
+                confirmation = f"{confirmation[:-1]} avec {routines.dite(routine)}."
+            elif sorte == "sans":
+                champs["routine"] = None
+            elif sorte == "inconnue":
+                ajout += " Je n'ai pas reconnu la routine : l'alarme sonnera sans elle."
             if "date" in champs:  # retire les alarmes d'un jour déjà passées, ajoutées à la voix
                 hier = (dt.date.fromtimestamp(maintenant) - dt.timedelta(days=1)).isoformat()
                 config["reveils"] = [a for a in config["reveils"]
                                      if not (a["nom"].startswith("voix-") and a.get("date", "9") <= hier)]
-            config["reveils"].append({"nom": f"voix-{int(maintenant * 1000)}", "actif": True, **champs})
+            ajouter_alarme(config, champs, maintenant)
             reveil.enregistrer(config)
-        return confirmation
+        return confirmation + ajout
 
     def annuler(self, t, maintenant):
+        demande = Demande(t, self.reveil.config)
         try:
             jour, heure = lire_jour(t, dt.date.fromtimestamp(maintenant)), lire_heure(t)
         except ValueError:
             return "Cette date n'existe pas."
-        plusieurs = re.search(r"\b(toutes|tous|mes|les)\b", t)
+        plusieurs = re.search(r"\b(toutes|tous|mes|nos|les)\b", t)
         if plusieurs and jour is None and heure is None:
-            n = self.annuler_toutes()
-            return f"{n} alarme{'s' if n > 1 else ''} désactivée{'s' if n > 1 else ''}." if n else "Aucune alarme n'est active."
-        instant, repetee = self.annuler_prochaine(maintenant, jour, heure)
-        if instant is None:
-            return ("Aucune alarme n'est prévue." if jour is None and heure is None
-                    else "Je ne trouve aucune alarme à ce moment-là.")
+            n = self.annuler_toutes(demande)
+            reste = demande.reste if self.reveil.prevues(maintenant) else ""
+            return (f"{n} alarme{'s' if n > 1 else ''} désactivée{'s' if n > 1 else ''}.{reste}" if n
+                    else f"Aucune alarme{demande.avec} n'est active.{reste}")
+        annulee = self.annuler_prochaine(maintenant, demande, jour, heure)
+        tout = Demande("", self.reveil.config)
+        if annulee is None:
+            if jour is None and heure is None:
+                return self.prochaine(maintenant, demande)
+            return (f"Je ne trouve aucune alarme{demande.avec} à ce moment-là."
+                    + (demande.reste if self.chercher(maintenant, tout, jour, heure) else ""))
         if plusieurs:
             nombre = 1
-            while nombre < 20 and self.annuler_prochaine(maintenant, jour, heure)[0] is not None:
+            while nombre < 20 and self.annuler_prochaine(maintenant, demande, jour, heure):
                 nombre += 1
             if nombre > 1:
-                return f"{nombre} sonneries annulées."
-        return (f"L'alarme prévue {moment_parle(instant, maintenant)} est annulée."
-                + (" Les suivantes sont gardées." if repetee else ""))
+                return f"{nombre} sonneries annulées." + (
+                    demande.reste if self.chercher(maintenant, tout, jour, heure) else "")
+        return (f"L'alarme prévue {moment_parle(annulee.instant, maintenant)}{demande.nommer(annulee)} est annulée."
+                + (" Les suivantes sont gardées." if annulee.repetee else ""))
 
-    def annuler_toutes(self):
+    def annuler_toutes(self, demande):
         reveil = self.reveil
         with reveil.verrou:
             config = reveil.copie_config()
-            actives = [a for a in config["reveils"] if a.get("actif", True)]
+            connues = {r["id"] for r in config.get("routines", [])}
+            actives = [a for a in config["reveils"] if a.get("actif", True) and (demande.voulues is None or (
+                a.get("routine") if a.get("routine") in connues else None) in demande.voulues)]
             for alarme in actives:
                 alarme["actif"] = False
-            nombre = len(actives) + len(reveil.extra)
-            reveil.extra = []
+            gardes = [s for s in reveil.extra if not demande.concerne(s)]
+            nombre = len(actives) + len(reveil.extra) - len(gardes)
+            reveil.extra = gardes
             reveil.enregistrer(config)
             return nombre
 
-    def annuler_prochaine(self, maintenant, jour=None, heure=None):
-        """Annule une seule sonnerie, la première qui convient. Donne (instant, alarme répétée ?), ou (None, False)."""
+    def annuler_prochaine(self, maintenant, demande, jour=None, heure=None):
+        """Annule une seule sonnerie, la première qui convient, et la rend ; ou None."""
         reveil = self.reveil
-
-        def convient(s):
-            quand = dt.datetime.fromtimestamp(s.instant)
-            return ((jour is None or quand.date() == jour)
-                    and (heure is None or (quand.hour, quand.minute) == heure))
         with reveil.verrou:
-            cible = next((s for s in reveil.prevues(maintenant) if convient(s)), None)
+            cible = self.chercher(maintenant, demande, jour, heure)
             if cible is None:
-                return None, False
+                return None
             if cible.nom is None:
                 reveil.extra.remove(cible)
                 reveil.envoyer()
-                return cible.instant, False
+                return cible
             config = reveil.copie_config()
             alarme = next(a for a in config["reveils"] if a["nom"] == cible.nom)
             if cible.repetee:
@@ -271,7 +344,7 @@ class Voix(Fonction):
             else:
                 alarme["actif"] = False
             reveil.enregistrer(config)
-            return cible.instant, cible.repetee
+            return cible
 
     def impolitesse(self, t, phrase, maintenant):
         if IMPOLI.search(t):
@@ -308,9 +381,10 @@ class Voix(Fonction):
         if re.search(r"\b(blague|fais moi rire)\b", t):
             return replique("blague"), None, None
         if "bonne nuit" in t:
-            return f"Bonne nuit. {self.prochaine(maintenant)}", None, None
-        if re.search(r"\bbonjour\b|\bma routine\b", t):
-            return "", None, self.reveil.f.matin.annoncer
+            return f"Bonne nuit. {self.prochaine(maintenant, Demande('', self.reveil.config))}", None, None
+        if re.search(r"\bbonjour\b", t):
+            citee = routines.designer(t, self.reveil.config.get("routines", []))[1]
+            return "", None, lambda: self.reveil.f.matin.annoncer(routine=citee)
         for genre, motif in (("amour", r"\bje t ?(aime|adore)\b"), ("merci", r"\bmerci\b"),
                              ("mere", r"\bta mere\b"),
                              ("forme", r"\b(ca va|comment vas tu|comment allez vous)\b"),

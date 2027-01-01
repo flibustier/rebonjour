@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from noyau.francais import SEMAINE, heure_parlee
 from noyau.outils import ecrire, lire as lire_json
+from noyau.routines import designer, dite, lecteurs
 
 from . import Fonction
 
@@ -114,18 +115,19 @@ def du_jour(rendez_vous, maintenant):
     return sorted(heures), sorted(entieres)
 
 
-def composer(heures, entieres, complet, maintenant, jour="aujourd'hui", toujours=False):
-    morceaux = []
+def composer(heures, entieres, complet, maintenant, jour="aujourd'hui", toujours=False, qui=""):
+    """`qui` : la personne concernée, sinon « vous »."""
+    morceaux, a = [], f"{qui} a" if qui else "Vous avez"
     if heures:
         moment, titre = heures[0]
         quand = f"à {heure_parlee(moment.hour, moment.minute)} : {titre}."
-        morceaux.append(f"Vous avez un rendez-vous {jour}, {quand}" if len(heures) == 1 else
-                        f"Vous avez {len(heures)} rendez-vous {jour}. Le premier, {quand}")
+        morceaux.append(f"{a} un rendez-vous {jour}, {quand}" if len(heures) == 1 else
+                        f"{a} {len(heures)} rendez-vous {jour}. Le premier, {quand}")
     if entieres:
         liste = ", ".join(entieres[:3])
-        morceaux.append(f"Toute la journée : {liste}.")
+        morceaux.append(f"Pour {qui}, toute la journée : {liste}." if qui else f"Toute la journée : {liste}.")
     if not morceaux and complet and (toujours or maintenant.hour < 18):
-        morceaux.append(f"Aucun rendez-vous {jour}.")
+        morceaux.append(f"{qui} n'a aucun rendez-vous {jour}." if qui else f"Aucun rendez-vous {jour}.")
     return " ".join(morceaux)
 
 
@@ -182,42 +184,59 @@ class Agenda(Fonction):
     def retirer(self, donnees):
         self.garder([a for a in self.liste if a["id"] != donnees["id"]])
 
-    def rendez_vous(self, demain=False):
-        """(avec une heure, journees entieres, tous les agendas ont-ils repondu ?, moment)"""
+    def rendez_vous(self, groupes, demain=False):
+        """([(personne ou "", avec une heure, journées entières, tous les agendas ont-ils répondu ?)], moment).
+        `groupes` : [(personne ou "", identifiants des agendas)]."""
         maintenant = dt.datetime.now().astimezone()
         if demain:  # toute la journee de demain, depuis minuit
             maintenant = dt.datetime.combine(maintenant.date() + dt.timedelta(days=1),
                                              dt.time()).astimezone()
-        tout, complet = [], True
+        voulus, lus = {i for _, idents in groupes for i in idents}, {}  # None : l'agenda ne répond pas
 
         def charger(agenda):
             return lire(telecharger(agenda["url"], maintenant.date()))[1]
         with concurrent.futures.ThreadPoolExecutor(MAXIMUM) as groupe:
-            for travail in [groupe.submit(charger, a) for a in self.liste]:
+            for ident, travail in [(a["id"], groupe.submit(charger, a)) for a in self.liste if a["id"] in voulus]:
                 try:
-                    tout += travail.result()
+                    lus[ident] = travail.result()
                 except Exception as error:  # la suite continue sans cet agenda
-                    complet = False
+                    lus[ident] = None
                     self.reveil.journal(f"Agenda indisponible : {type(error).__name__}")
-        return (*du_jour(tout, maintenant), complet, maintenant)
+        trouves = []
+        for qui, idents in groupes:
+            siens = [lus[i] for i in idents if i in lus]
+            if siens:
+                trouves.append((qui, *du_jour([r for a in siens for r in a or []], maintenant), None not in siens))
+        return trouves, maintenant
 
-    def au_matin(self, maintenant, en_ecran):
-        if not self.liste:
-            return []
-        heures, entieres, complet, moment = self.rendez_vous()
-        if en_ecran and (heures or entieres):
-            return ecran(heures, entieres, moment)
-        dit = composer(heures, entieres, complet, moment)
-        return [{"speech": dit}] if dit else []
+    def au_matin(self, maintenant, routine):
+        trouves, moment = self.rendez_vous(lecteurs(routine, self.reveil.config.get("routines", [])))
+        if routine.get("ecran"):
+            def titres(qui, titre):
+                return f"{qui} : {titre}" if qui else titre
+            heures = sorted((h, titres(qui, t)) for qui, avec_heure, _, _ in trouves for h, t in avec_heure)
+            entieres = sorted(titres(qui, t) for qui, _, journees, _ in trouves for t in journees)
+            if heures or entieres:
+                return ecran(heures, entieres, moment)
+        dits = [composer(*rendez_vous, moment, qui=qui) for qui, *rendez_vous in trouves]
+        return [{"speech": dit} for dit in dits if dit]
 
     def phrases(self):
         return [(52, self.repondre)]
 
     def repondre(self, t, phrase, maintenant):
+        """Ceux de la personne nommée, sinon les miens, sinon tous."""
         if not re.search(r"\b(rendez vous|agenda|programme|calendrier|qu ai je|quoi de prevu)\b", t):
             return None
         if not self.liste:
             return "Aucun agenda n'est relié. Ajoutez-le sur la page de réglage.", None, None
+        relies, liste = {a["id"] for a in self.liste}, self.reveil.config.get("routines", [])
+        citee = designer(t, liste)[1]
+        if citee and not relies.intersection(citee.get("agendas", [])):
+            return f"Aucun agenda n'est relié à {dite(citee)}.", None, None
+        routine = citee or next((r for r in liste if r["pour"] == "moi" and relies.intersection(r.get("agendas", []))), None)
         demain = bool(re.search(r"(?<!apres )\bdemain\b", t))
-        dit = composer(*self.rendez_vous(demain), "demain" if demain else "aujourd'hui", toujours=True)
-        return dit or "L'agenda ne répond pas.", None, None
+        trouves, moment = self.rendez_vous(lecteurs(routine, liste) if routine else [("", sorted(relies))], demain)
+        dits = [composer(*rendez_vous, moment, "demain" if demain else "aujourd'hui", toujours=True, qui=qui)
+                for qui, *rendez_vous in trouves]
+        return " ".join(filter(None, dits)) or "L'agenda ne répond pas.", None, None

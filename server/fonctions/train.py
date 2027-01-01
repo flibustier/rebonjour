@@ -350,7 +350,7 @@ class Train(Trajets):
         parti = maintenant > situation["part"] + 60
         if a_signaler(etat.telephone, situation, parti):
             self.prevenir(etat, prevu, parti=parti)
-        if (not parti and not self.matin_silencieux(premiere) and a_signaler(etat.voix, situation)
+        if (not parti and not self.silencieux(alarmes) and a_signaler(etat.voix, situation)
                 and self.reveil.leve_depuis(premiere + ajout) > 60):
             etat.voix = situation
             lancer(self.reveil.dire, phrase(situation, prevu))
@@ -393,11 +393,11 @@ class Train(Trajets):
             return
         etat.sans_telephone, etat.telephone = False, etat.situation
 
-    def au_matin(self, maintenant, ecran):
+    def au_matin(self, maintenant, routine):
         """Phrases a ajouter a la routine du matin."""
         dites = []
-        for cle, etat in list(self.etats.items()):
-            if etat.situation and cle[0] == dt.date.today() and time.time() < etat.situation["part"]:
+        for cle, etat in self.suivis(maintenant, routine):
+            if time.time() < etat.situation["part"]:
                 etat.voix = etat.situation
                 dites.append({"speech": phrase(etat.situation, depart_prevu({"heure": cle[3]}, cle[0]))})
         return dites
